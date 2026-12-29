@@ -51,7 +51,7 @@ func ParseFormat(s string) (Format, error) {
 		return FormatDefault, nil
 	case "clash", "clash-meta", "clashmeta", "mihomo", "meta":
 		return FormatClash, nil
-	case "singbox", "sing-box", "sing_box":
+	case "singbox", "sing-box", "sing_box", "singbox-new", "sing-box-new":
 		return FormatSingBox, nil
 	case "singbox-legacy", "sing-box-legacy", "singbox-old", "sing-box-old":
 		return FormatSingBoxLegacy, nil
@@ -61,7 +61,7 @@ func ParseFormat(s string) (Format, error) {
 		return FormatLoon, nil
 	case "v2ray", "base64", "v2rayng", "v2rayn":
 		return FormatV2Ray, nil
-	case "quantumultx", "quantumult-x", "quantumult", "qx":
+	case "quantumultx", "quantumult-x", "quantumult", "qx", "quanx":
 		return FormatQuantumultX, nil
 	default:
 		return "", fmt.Errorf("%w: %q", ErrUnknownFormat, s)

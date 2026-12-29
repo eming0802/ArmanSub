@@ -54,9 +54,9 @@ func (d *Daemon) regionCodes() []string {
 	d.mu.Lock()
 	countries := d.countries
 	d.mu.Unlock()
-	if len(countries) == 0 {
-		countries = d.refreshLocations(d.config())
-	}
+	// Never fetch here: region sync must not wake the engine or contact
+	// Mozilla at startup. The daemon seeds countries from the on-disk
+	// cache; the sync loop retries until a list is available.
 	seen := map[string]bool{}
 	var codes []string
 	for _, c := range proxy.ConnectCandidates(countries) {
@@ -124,6 +124,8 @@ func (d *Daemon) serveRegion(eg *regionEgress) {
 	routed := proxy.NewRoutedOpener(opener)
 	eg.routed = routed
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, 256)
+	cfg := d.config()
+	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
 	socks.Notices = d.notices
 	socks.Conns = d.conns
 	proxy.ServeSOCKS(eg.listener, socks)
@@ -216,7 +218,8 @@ func (o *lazyRegionOpener) OpenUDP(authority, clientKey string) (proxy.UDPTunnel
 // sleep and wake on first user connection.
 func (d *Daemon) runRegionSyncAndKeepalive() {
 	d.syncRegions()
-	syncTicker := time.NewTicker(time.Hour)
+	syncTicker := time.NewTicker(time.Minute)
+	syncs := 0
 	keepTicker := time.NewTicker(30 * time.Minute)
 	defer syncTicker.Stop()
 	defer keepTicker.Stop()
@@ -225,7 +228,11 @@ func (d *Daemon) runRegionSyncAndKeepalive() {
 		case <-d.stop:
 			return
 		case <-syncTicker.C:
-			d.syncRegions()
+			syncs++
+			// Minute retries only until regions exist, then hourly.
+			if len(d.regionCodes()) == 0 || syncs%60 == 0 {
+				d.syncRegions()
+			}
 		case <-keepTicker.C:
 			d.keepaliveRegions()
 		}
@@ -275,8 +282,9 @@ func probeRegionSOCKS(port int) error {
 		return err
 	}
 	defer conn.Close()
-	// SOCKS5 greeting, no auth.
-	if _, err := conn.Write([]byte{5, 1, 0}); err != nil {
+	// SOCKS5 greeting offering no-auth and user/pass; any method
+	// selection reply proves the listener is alive.
+	if _, err := conn.Write([]byte{5, 2, 0, 2}); err != nil {
 		return err
 	}
 	buf := make([]byte, 2)

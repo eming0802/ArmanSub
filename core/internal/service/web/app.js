@@ -23,6 +23,8 @@ async function loadLangs() {
 function applyLang() {
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+  if (typeof subState !== "undefined" && subState.loaded) renderSubscriptions();
   const label = $("#lang-label"); if (label) label.textContent = lang === "zh" ? "EN" : "中";
   if (state.view) showView(state.view);
 }
@@ -397,34 +399,466 @@ $("#lang-toggle")?.addEventListener("click", () => {
   try { localStorage.setItem("arman-lang", lang); } catch {}
   applyLang();
 });
-async function loadSubscriptions() {
-  const data = await api("GET", "/api/subscriptions");
-  $("#sub-regions").textContent = (data.regions || []).join(" · ");
-  const box = $("#sub-groups"); box.replaceChildren();
-  for (const g of data.groups || []) {
-    const row = el("div", { class: "banner-row" },
-      el("span", { text: `${g.name} (${(g.nodes || []).length})` }));
-    for (const fmt of data.formats || []) {
-      const btn = el("button", { class: "btn", text: fmt });
-      btn.addEventListener("click", async () => {
-        const url = `${location.origin}/app/sub/${g.id}?format=${fmt}`;
-        await navigator.clipboard.writeText(url); toast(url);
-      });
-      row.append(btn);
-    }
-    const toggle = el("button", { class: "btn", text: g.enabled ? t("common.off") : t("common.on") });
-    toggle.addEventListener("click", async () => {
-      await api("POST", `/api/subscriptions/${g.id}/enabled`, { enabled: !g.enabled });
-      loadSubscriptions().catch(reportError);
-    });
-    row.append(toggle);
-    box.append(row);
+/* qrcode-generator 1.4.4 MIT (Kazuhiko Arase) */
+var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(l=4*u+17),e(0,0),e(l-7,0),e(0,l-7),i(),o(),v(t,r),7<=u&&h(t),null==n&&(n=w(u,f,c)),d(n,r)}var u=t,f=y[r],g=null,l=0,n=null,c=[],s={},e=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||l<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||l<=r+n||(g[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},o=function(){for(var t=8;t<l-8;t+=1)null==g[t][6]&&(g[t][6]=t%2==0);for(var r=8;r<l-8;r+=1)null==g[6][r]&&(g[6][r]=r%2==0)},i=function(){for(var t=B.getPatternPosition(u),r=0;r<t.length;r+=1)for(var e=0;e<t.length;e+=1){var n=t[r],o=t[e];if(null==g[n][o])for(var i=-2;i<=2;i+=1)for(var a=-2;a<=2;a+=1)g[n+i][o+a]=-2==i||2==i||-2==a||2==a||0==i&&0==a}},h=function(t){for(var r=B.getBCHTypeNumber(u),e=0;e<18;e+=1){var n=!t&&1==(r>>e&1);g[Math.floor(e/3)][e%3+l-8-3]=n}for(e=0;e<18;e+=1){n=!t&&1==(r>>e&1);g[e%3+l-8-3][Math.floor(e/3)]=n}},v=function(t,r){for(var e=f<<3|r,n=B.getBCHTypeInfo(e),o=0;o<15;o+=1){var i=!t&&1==(n>>o&1);o<6?g[o][8]=i:o<8?g[o+1][8]=i:g[l-15+o][8]=i}for(o=0;o<15;o+=1){i=!t&&1==(n>>o&1);o<8?g[8][l-o-1]=i:o<9?g[8][15-o-1+1]=i:g[8][15-o-1]=i}g[l-8][8]=!t},d=function(t,r){for(var e=-1,n=l-1,o=7,i=0,a=B.getMaskFunction(r),u=l-1;0<u;u-=2)for(6==u&&(u-=1);;){for(var f=0;f<2;f+=1)if(null==g[n][u-f]){var c=!1;i<t.length&&(c=1==(t[i]>>>o&1)),a(n,u-f)&&(c=!c),g[n][u-f]=c,-1==(o-=1)&&(i+=1,o=7)}if((n+=e)<0||l<=n){n-=e,e=-e;break}}},w=function(t,r,e){for(var n=b.getRSBlocks(t,r),o=M(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=C(i[u],l.getLength()-1).mod(l);a[u]=new Array(l.getLength()-1);for(g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=0<=s?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};s.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=x(t);break;case"Alphanumeric":e=m(t);break;case"Byte":e=L(t);break;case"Kanji":e=D(t);break;default:throw"mode:"+r}c.push(e),n=null},s.isDark=function(t,r){if(t<0||l<=t||r<0||l<=r)throw t+","+r;return g[t][r]},s.getModuleCount=function(){return l},s.make=function(){if(u<1){for(var t=1;t<40;t++){for(var r=b.getRSBlocks(t,f),e=M(),n=0;n<c.length;n++){var o=c[n];e.put(o.getMode(),4),e.put(o.getLength(),B.getLengthInBits(o.getMode(),t)),o.write(e)}var i=0;for(n=0;n<r.length;n++)i+=r[n].dataCount;if(e.getLengthInBits()<=8*i)break}u=t}a(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){a(!0,e);var n=B.getLostPoint(s);(0==e||n<t)&&(t=n,r=e)}return r}())},s.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<s.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<s.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=s.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},s.createSvgTag=function(t,r,e,n){var o={};"object"==typeof t&&(t=(o=t).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,f,c=s.getModuleCount()*t+2*r,g="";for(f="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",g+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',g+=o.scalable?"":' width="'+c+'px" height="'+c+'px"',g+=' viewBox="0 0 '+c+" "+c+'" ',g+=' preserveAspectRatio="xMinYMin meet"',g+=n.text||e.text?' role="img" aria-labelledby="'+p([n.id,e.id].join(" ").trim())+'"':"",g+=">",g+=n.text?'<title id="'+p(n.id)+'">'+p(n.text)+"</title>":"",g+=e.text?'<description id="'+p(e.id)+'">'+p(e.text)+"</description>":"",g+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',g+='<path d="',a=0;a<s.getModuleCount();a+=1)for(u=a*t+r,i=0;i<s.getModuleCount();i+=1)s.isDark(a,i)&&(g+="M"+(i*t+r)+","+u+f);return g+='" stroke="transparent" fill="black"/>',g+="</svg>"},s.createDataURL=function(o,t){o=o||2,t=void 0===t?4*o:t;var r=s.getModuleCount()*o+2*t,i=t,a=r-t;return I(r,r,function(t,r){if(i<=t&&t<a&&i<=r&&r<a){var e=Math.floor((t-i)/o),n=Math.floor((r-i)/o);return s.isDark(n,e)?0:1}return 1})},s.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=s.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=s.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=p(e),o+='"'),o+="/>"};var p=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return s.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*s.getModuleCount()+2*t,u=t,f=a-t,c={"██":"█","█ ":"▀"," █":"▄","  ":" "},g={"██":"▀","█ ":"▀"," █":" ","  ":" "},l="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<f&&u<=r&&r<f&&s.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<f&&u<=r+1&&r+1<f&&s.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",l+=t<1&&f<=r+1?g[i]:c[i];l+="\n"}return a%2&&0<t?l.substring(0,l.length-a-1)+Array(1+a).join("▀"):l.substring(0,l.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=s.getModuleCount()*t+2*r,u=r,f=a-r,c=Array(t+1).join("██"),g=Array(t+1).join("  "),l="",h="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),h="",n=0;n<a;n+=1)i=1,u<=n&&n<f&&u<=e&&e<f&&s.isDark(o,Math.floor((n-u)/t))&&(i=0),h+=i?c:g;for(o=0;o<t;o+=1)l+=h+"\n"}return l.substring(0,l.length-1)},s.renderTo2dContext=function(t,r){r=r||2;for(var e=s.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=s.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},s}i.stringToBytes=(i.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,i.createStringToBytes=function(u,f){var i=function(){function t(){var t=r.read();if(-1==t)throw"eof";return t}for(var r=S(u),e=0,n={};;){var o=r.read();if(-1==o)break;var i=t(),a=t()<<8|t();n[String.fromCharCode(o<<8|i)]=a,e+=1}if(e!=f)throw e+" != "+f;return n}(),a="?".charCodeAt(0);return function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);if(n<128)r.push(n);else{var o=i[t.charAt(e)];"number"==typeof o?(255&o)==o?r.push(o):(r.push(o>>>8),r.push(255&o)):r.push(a)}}return r}};var r,t,a=1,u=2,o=4,f=8,y={L:1,M:0,Q:3,H:2},e=0,n=1,c=2,g=3,l=4,h=5,s=6,v=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],(t={}).getBCHTypeInfo=function(t){for(var r=t<<10;0<=d(r)-d(1335);)r^=1335<<d(r)-d(1335);return 21522^(t<<10|r)},t.getBCHTypeNumber=function(t){for(var r=t<<12;0<=d(r)-d(7973);)r^=7973<<d(r)-d(7973);return t<<12|r},t.getPatternPosition=function(t){return r[t-1]},t.getMaskFunction=function(t){switch(t){case e:return function(t,r){return(t+r)%2==0};case n:return function(t,r){return t%2==0};case c:return function(t,r){return r%3==0};case g:return function(t,r){return(t+r)%3==0};case l:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case h:return function(t,r){return t*r%2+t*r%3==0};case s:return function(t,r){return(t*r%2+t*r%3)%2==0};case v:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},t.getErrorCorrectPolynomial=function(t){for(var r=C([1],0),e=0;e<t;e+=1)r=r.multiply(C([1,w.gexp(e)],0));return r},t.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case o:case f:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case o:return 16;case f:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case o:return 16;case f:return 12;default:throw"mode:"+t}}},t.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);5<i&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},t);function d(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r}var w=function(){for(var r=new Array(256),e=new Array(256),t=0;t<8;t+=1)r[t]=1<<t;for(t=8;t<256;t+=1)r[t]=r[t-4]^r[t-5]^r[t-6]^r[t-8];for(t=0;t<255;t+=1)e[r[t]]=t;var n={glog:function(t){if(t<1)throw"glog("+t+")";return e[t]},gexp:function(t){for(;t<0;)t+=255;for(;256<=t;)t-=255;return r[t]}};return n}();function C(n,o){if(void 0===n.length)throw n.length+"/"+o;var r=function(){for(var t=0;t<n.length&&0==n[t];)t+=1;for(var r=new Array(n.length-t+o),e=0;e<n.length-t;e+=1)r[e]=n[e+t];return r}(),i={getAt:function(t){return r[t]},getLength:function(){return r.length},multiply:function(t){for(var r=new Array(i.getLength()+t.getLength()-1),e=0;e<i.getLength();e+=1)for(var n=0;n<t.getLength();n+=1)r[e+n]^=w.gexp(w.glog(i.getAt(e))+w.glog(t.getAt(n)));return C(r,0)},mod:function(t){if(i.getLength()-t.getLength()<0)return i;for(var r=w.glog(i.getAt(0))-w.glog(t.getAt(0)),e=new Array(i.getLength()),n=0;n<i.getLength();n+=1)e[n]=i.getAt(n);for(n=0;n<t.getLength();n+=1)e[n]^=w.gexp(w.glog(t.getAt(n))+r);return C(e,0).mod(t)}};return i}function p(){var e=[],o={writeByte:function(t){e.push(255&t)},writeShort:function(t){o.writeByte(t),o.writeByte(t>>>8)},writeBytes:function(t,r,e){r=r||0,e=e||t.length;for(var n=0;n<e;n+=1)o.writeByte(t[n+r])},writeString:function(t){for(var r=0;r<t.length;r+=1)o.writeByte(t.charCodeAt(r))},toByteArray:function(){return e},toString:function(){var t="";t+="[";for(var r=0;r<e.length;r+=1)0<r&&(t+=","),t+=e[r];return t+="]"}};return o}var k,A,b=(k=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],(A={}).getRSBlocks=function(t,r){var e=function(t,r){switch(r){case y.L:return k[4*(t-1)+0];case y.M:return k[4*(t-1)+1];case y.Q:return k[4*(t-1)+2];case y.H:return k[4*(t-1)+3];default:return}}(t,r);if(void 0===e)throw"bad rs block @ typeNumber:"+t+"/errorCorrectionLevel:"+r;for(var n,o,i=e.length/3,a=[],u=0;u<i;u+=1)for(var f=e[3*u+0],c=e[3*u+1],g=e[3*u+2],l=0;l<f;l+=1)a.push((n=g,o=void 0,(o={}).totalCount=c,o.dataCount=n,o));return a},A),M=function(){var e=[],n=0,o={getBuffer:function(){return e},getAt:function(t){var r=Math.floor(t/8);return 1==(e[r]>>>7-t%8&1)},put:function(t,r){for(var e=0;e<r;e+=1)o.putBit(1==(t>>>r-e-1&1))},getLengthInBits:function(){return n},putBit:function(t){var r=Math.floor(n/8);e.length<=r&&e.push(0),t&&(e[r]|=128>>>n%8),n+=1}};return o},x=function(t){var r=a,n=t,e={getMode:function(){return r},getLength:function(t){return n.length},write:function(t){for(var r=n,e=0;e+2<r.length;)t.put(o(r.substring(e,e+3)),10),e+=3;e<r.length&&(r.length-e==1?t.put(o(r.substring(e,e+1)),4):r.length-e==2&&t.put(o(r.substring(e,e+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return e},m=function(t){var r=u,n=t,e={getMode:function(){return r},getLength:function(t){return n.length},write:function(t){for(var r=n,e=0;e+1<r.length;)t.put(45*o(r.charAt(e))+o(r.charAt(e+1)),11),e+=2;e<r.length&&t.put(o(r.charAt(e)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return e},L=function(t){var r=o,e=i.stringToBytes(t),n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=0;r<e.length;r+=1)t.put(e[r],8)}};return n},D=function(t){var r=f,e=i.stringToBytesFuncs.SJIS;if(!e)throw"sjis not supported.";!function(){var t=e("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=e(t),n={getMode:function(){return r},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return n},S=function(t){var e=t,n=0,o=0,i=0,r={read:function(){for(;i<8;){if(n>=e.length){if(0==i)return-1;throw"unexpected end of file./"+i}var t=e.charAt(n);if(n+=1,"="==t)return i=0,-1;t.match(/^\s$/)||(o=o<<6|a(t.charCodeAt(0)),i+=6)}var r=o>>>i-8&255;return i-=8,r}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return r},I=function(t,r,e){for(var n=function(t,r){var n=t,o=r,l=new Array(t*r),e={setPixel:function(t,r,e){l[r*n+t]=e},write:function(t){t.writeString("GIF87a"),t.writeShort(n),t.writeShort(o),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(n),t.writeShort(o),t.writeByte(0);var r=i(2);t.writeByte(2);for(var e=0;255<r.length-e;)t.writeByte(255),t.writeBytes(r,e,255),e+=255;t.writeByte(r.length-e),t.writeBytes(r,e,r.length-e),t.writeByte(0),t.writeString(";")}},i=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,o=h(),i=0;i<r;i+=1)o.add(String.fromCharCode(i));o.add(String.fromCharCode(r)),o.add(String.fromCharCode(e));var a=p(),u=function(t){var e=t,n=0,o=0,r={write:function(t,r){if(t>>>r!=0)throw"length over";for(;8<=n+r;)e.writeByte(255&(t<<n|o)),r-=8-n,t>>>=8-n,n=o=0;o|=t<<n,n+=r},flush:function(){0<n&&e.writeByte(o)}};return r}(a);u.write(r,n);var f=0,c=String.fromCharCode(l[f]);for(f+=1;f<l.length;){var g=String.fromCharCode(l[f]);f+=1,o.contains(c+g)?c+=g:(u.write(o.indexOf(c),n),o.size()<4095&&(o.size()==1<<n&&(n+=1),o.add(c+g)),c=g)}return u.write(o.indexOf(c),n),u.write(e,n),u.flush(),a.toByteArray()},h=function(){var r={},e=0,n={add:function(t){if(n.contains(t))throw"dup key:"+t;r[t]=e,e+=1},size:function(){return e},indexOf:function(t){return r[t]},contains:function(t){return void 0!==r[t]}};return n};return e}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=p();n.write(a);for(var u=function(){function e(t){a+=String.fromCharCode(r(63&t))}var n=0,o=0,i=0,a="",t={},r=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return t.writeByte=function(t){for(n=n<<8|255&t,o+=8,i+=1;6<=o;)e(n>>>o-6),o-=6},t.flush=function(){if(0<o&&(e(n<<6-o),o=n=0),i%3!=0)for(var t=3-i%3,r=0;r<t;r+=1)a+="="},t.toString=function(){return a},t}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return i}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||57344<=n?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+
+// ---------------------------------------------------------- subscription
+// Misub-style subscription groups, aligned with the patch panel: a head
+// card with search, one card per group, and dialogs for editing, node
+// links, the QR code, and copying a subscription link per format. All
+// text comes from the language packs (sub.* keys); region names come
+// from Intl.DisplayNames, with short-name overrides matching the
+// backend catalog where the Intl name is long (Hong Kong, UAE).
+
+const subState = {
+  groups: [],
+  regions: [],
+  formats: [],
+  loaded: false,
+  search: "",
+  nodeByRegion: new Map(),
+};
+
+// The eight formats of subscription.AllFormats(), with the label key and
+// icon the copy dialog shows for each.
+const SUB_FORMATS = [
+  { id: "default", label: "sub.fmt_default", icon: "link" },
+  { id: "clash", label: "sub.fmt_clash", icon: "link" },
+  { id: "singbox", label: "sub.fmt_singbox", icon: "box" },
+  { id: "singbox-legacy", label: "sub.fmt_singbox_legacy", icon: "box" },
+  { id: "surge", label: "sub.fmt_surge", icon: "bolt" },
+  { id: "loon", label: "sub.fmt_loon", icon: "tri" },
+  { id: "v2ray", label: "sub.fmt_v2ray", icon: "code" },
+  { id: "quantumultx", label: "sub.fmt_quantumultx", icon: "monitor" },
+];
+
+const REGION_NAMES_ZH = typeof Intl.DisplayNames === "function"
+  ? new Intl.DisplayNames(["zh-CN"], { type: "region" }) : null;
+const REGION_NAME_OVERRIDES = {
+  zh: { HK: "香港", MO: "澳门", AE: "阿联酋", PS: "巴勒斯坦" },
+  en: { HK: "Hong Kong", MO: "Macau", PS: "Palestine" },
+};
+
+function regionFlag(code) {
+  code = (code || "").toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code)) return "";
+  return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
+function regionName(code, inLang = lang) {
+  code = (code || "").toUpperCase();
+  const override = REGION_NAME_OVERRIDES[inLang]?.[code];
+  if (override) return override;
+  try {
+    const names = inLang === "zh" ? REGION_NAMES_ZH : REGION_NAMES;
+    return (names && names.of(code)) || code;
+  } catch {
+    return code;
   }
 }
-$("#sub-create")?.addEventListener("click", async () => {
+
+// A node's display name in the current language; the name inside a
+// copied link is always flag + Chinese name, as the backend generates.
+function nodeDisplayName(node) {
+  const region = node.region || {};
+  const name = (lang === "zh" ? region.name_zh : region.name_en)
+    || regionName(region.code);
+  return `${regionFlag(region.code)} ${name}`.trim();
+}
+
+function nodeLinkName(node) {
+  const region = node.region || {};
+  const name = region.name_zh || regionName(region.code, "zh");
+  return `${regionFlag(region.code)} ${name}`.trim();
+}
+
+function groupUrl(group, format) {
+  const base = `${location.origin}/app/sub/${encodeURIComponent(group.id)}`;
+  return format ? `${base}?format=${encodeURIComponent(format)}` : base;
+}
+
+function nodeLink(node) {
+  const sni = node.sni || node.host;
+  const query = new URLSearchParams({
+    encryption: "none",
+    security: "tls",
+    sni,
+    type: "ws",
+    host: node.ws_host || sni,
+    path: node.ws_path || "/",
+  });
+  const host = node.host.includes(":") ? `[${node.host}]` : node.host;
+  return `vless://${node.uuid}@${host}:${node.port || 443}?${query}#${encodeURIComponent(nodeLinkName(node))}`;
+}
+
+// Copy with the patch panel's feedback: the button itself says Copied
+// for a moment. Falls back to a hidden textarea where the clipboard API
+// is unavailable (plain HTTP on a LAN address).
+async function subCopy(text, btn) {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    const area = el("textarea", { text });
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    area.remove();
+  }
+  if (!ok) {
+    toast(t("common.copy_unavailable"), true);
+    return;
+  }
+  if (btn) {
+    const label = btn.querySelector("span") || btn;
+    const old = label.textContent;
+    label.textContent = t("sub.copied_short");
+    setTimeout(() => { label.textContent = old; }, 1500);
+  }
+}
+
+async function loadSubscriptions() {
   const data = await api("GET", "/api/subscriptions");
-  await api("POST", "/api/subscriptions", { name: t("sub.all_groups"), enabled: true, regions: data.regions || [] });
-  loadSubscriptions().catch(reportError);
+  subState.groups = data.groups || [];
+  subState.regions = data.regions || [];
+  subState.formats = data.formats || [];
+  subState.loaded = true;
+  rememberNodes();
+  renderSubscriptions();
+}
+
+function rememberNodes() {
+  for (const group of subState.groups) {
+    for (const node of group.nodes || []) {
+      if (node.host && node.uuid) subState.nodeByRegion.set(node.region.code, node);
+    }
+  }
+}
+
+function groupRegions(group) {
+  return (group.nodes || []).map((node) => node.region.code);
+}
+
+function renderSubscriptions() {
+  const count = $("#sub-count");
+  const list = $("#sub-list");
+  if (!count || !list) return;
+  count.textContent = String(subState.groups.length);
+  list.replaceChildren();
+  // No groups yet: only the head card with the search box shows.
+  if (!subState.groups.length) return;
+  const keyword = subState.search.trim().toLowerCase();
+  const shown = subState.groups.filter((group) => {
+    if (!keyword) return true;
+    const haystack = [group.name, group.id, ...groupRegions(group).flatMap((code) => [
+      code, regionName(code, "zh"), regionName(code, "en"),
+    ])].join(" ").toLowerCase();
+    return haystack.includes(keyword);
+  });
+  if (!shown.length) {
+    list.append(el("p", { class: "muted", text: t("sub.no_match") }));
+    return;
+  }
+  for (const group of shown) list.append(subGroupCard(group));
+}
+
+function subGroupCard(group) {
+  const pending = Boolean(group._pending);
+  const iconButton = (name, title, onclick, cls = "btn ghost icon") =>
+    el("button", { class: cls, type: "button", title, "aria-label": title, disabled: pending, onclick }, icon(name));
+
+  const toggle = el("input", { type: "checkbox" });
+  toggle.checked = group.enabled !== false;
+  toggle.disabled = pending;
+  const toggleText = el("span", {
+    class: "sub-switch-text",
+    text: t(toggle.checked ? "sub.enabled" : "sub.disabled"),
+  });
+  toggle.addEventListener("change", async () => {
+    const enabled = toggle.checked;
+    group.enabled = enabled;
+    toggleText.textContent = t(enabled ? "sub.enabled" : "sub.disabled");
+    try {
+      const saved = await api("POST", `/api/subscriptions/${encodeURIComponent(group.id)}/enabled`, { enabled });
+      if (saved && saved.id) Object.assign(group, saved);
+    } catch (error) {
+      group.enabled = !enabled;
+      toggle.checked = !enabled;
+      toggleText.textContent = t(!enabled ? "sub.enabled" : "sub.disabled");
+      reportError(error);
+    }
+  });
+
+  return el("article", { class: "card sub-group-card" },
+    el("span", { class: "chip", text: t("sub.group_tag") }),
+    el("h3", { class: "sub-group-name", text: group.name }),
+    el("p", { class: "muted", text: t("sub.region_nodes", { count: (group.nodes || []).length }) }),
+    el("div", { class: "sub-group-actions" },
+      iconButton("eye", t("sub.view_nodes"), () => openSubPreview(group)),
+      iconButton("qr", t("sub.generate_qr"), () => openSubQr(group)),
+      iconButton("edit", t("sub.edit"), () => openSubEditor(group)),
+      iconButton("trash", t("sub.delete"), () => deleteSubGroup(group), "btn ghost icon danger")),
+    el("div", { class: "sub-inner" },
+      el("div", { class: "sub-row" },
+        el("span", { text: t("sub.enabled_state") }),
+        el("span", { class: "sub-switch-wrap" },
+          el("label", { class: "switch" }, toggle, el("span")),
+          toggleText))),
+    el("div", { class: "sub-divider" }),
+    el("button", {
+      class: "btn primary sm sub-copy-btn", type: "button", disabled: pending,
+      onclick: () => openSubCopy(group),
+    }, icon("copy"), el("span", { text: t("sub.copy_sub") })));
+}
+
+async function deleteSubGroup(group) {
+  if (!confirm(t("sub.delete_confirm", { name: group.name }))) return;
+  const before = subState.groups;
+  subState.groups = before.filter((g) => g.id !== group.id);
+  renderSubscriptions();
+  try {
+    await api("DELETE", `/api/subscriptions/${encodeURIComponent(group.id)}`);
+  } catch (error) {
+    subState.groups = before;
+    renderSubscriptions();
+    reportError(error);
+  }
+}
+
+// One dialog shape for the whole subscription page: folder avatar,
+// title, subtitle, body, and Cancel/Confirm (or only Close).
+function openSubDialog({ title, subtitle = "", body = [], confirmText, hideCancel = false, onConfirm }) {
+  const dlg = el("dialog", { class: "sub-dialog", tabindex: "-1" });
+  const cancelBtn = el("button", { class: "btn", type: "button", text: t("common.cancel") });
+  cancelBtn.addEventListener("click", () => dlg.close());
+  const okBtn = el("button", { class: "btn primary", type: "button", text: confirmText });
+  okBtn.addEventListener("click", () => onConfirm(dlg, okBtn));
+  dlg.append(el("div", { class: "dialog-body" },
+    el("div", { class: "dialog-head" },
+      el("span", { class: "avatar sub-avatar" }, icon("folder")),
+      el("div", {},
+        el("h3", { class: "sub-dialog-title", text: title }),
+        subtitle ? el("p", { class: "muted small sub-dialog-sub", text: subtitle }) : null)),
+    body,
+    el("div", { class: "dialog-actions" }, hideCancel ? null : cancelBtn, okBtn)));
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", (event) => { if (event.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  // Keep focus on the dialog itself, not the name field, so opening the
+  // editor does not pop up the input method on a phone.
+  dlg.focus({ preventScroll: true });
+  return dlg;
+}
+
+function openSubEditor(group) {
+  const editing = Boolean(group);
+  const nameInput = el("input", {
+    type: "text",
+    placeholder: t("sub.name_placeholder"),
+    value: editing ? group.name : "",
+  });
+  // The native API keys a group by its ID and cannot rename it, so the
+  // ID is editable only when creating; afterwards it is shown read-only.
+  const idInput = el("input", {
+    type: "text",
+    placeholder: t("sub.id_placeholder"),
+    value: editing ? group.id : "",
+    maxlength: "32",
+    disabled: editing,
+    spellcheck: "false",
+    autocapitalize: "off",
+  });
+  const selected = new Set(editing ? groupRegions(group) : []);
+  const checks = new Map();
+  const grid = el("div", { class: "sub-region-grid" });
+  for (const code of subState.regions) {
+    const input = el("input", { type: "checkbox" });
+    input.checked = selected.has(code);
+    checks.set(code, input);
+    input.addEventListener("change", () => {
+      if (input.checked) selected.add(code); else selected.delete(code);
+    });
+    const label = el("label", {
+      class: "check",
+      title: `${regionName(code, "zh")} · ${regionName(code, "en")} (${code})`,
+    }, input, el("span", { text: `${regionFlag(code)} ${regionName(code)}` }));
+    label.dataset.search = `${code} ${regionName(code, "zh")} ${regionName(code, "en")}`.toLowerCase();
+    grid.append(label);
+  }
+  const regionSearch = el("input", { type: "search", placeholder: t("sub.search_region_placeholder") });
+  regionSearch.addEventListener("input", () => {
+    const keyword = regionSearch.value.trim().toLowerCase();
+    for (const label of grid.children) {
+      label.hidden = Boolean(keyword) && !label.dataset.search.includes(keyword);
+    }
+  });
+  const setAll = (value) => {
+    for (const code of subState.regions) {
+      checks.get(code).checked = value;
+      if (value) selected.add(code); else selected.delete(code);
+    }
+  };
+  const selectButton = (key, value) => el("button", {
+    class: "btn ghost sm sub-select-btn", type: "button", text: t(key),
+    onclick: () => setAll(value),
+  });
+
+  const body = [
+    el("label", { class: "field" }, el("span", { text: t("sub.name_label") }), nameInput),
+    el("label", { class: "field" },
+      el("span", { text: t("sub.id_label") }), idInput,
+      el("span", { class: "muted small sub-field-hint", text: t(editing ? "sub.id_hint_edit" : "sub.id_hint") })),
+    el("div", { class: "sub-divider tight" }),
+    el("div", { class: "sub-tabs" }, el("span", { class: "sub-tab", text: t("sub.combined") })),
+    el("div", { class: "sub-row" },
+      el("strong", { text: t("sub.select_regions") }),
+      el("span", {}, selectButton("sub.select_all", true), selectButton("sub.select_none", false))),
+    el("div", { class: "sub-search flush" }, icon("search"), regionSearch),
+    grid,
+  ];
+
+  openSubDialog({
+    title: t(editing ? "sub.editor_edit" : "sub.editor_new"),
+    subtitle: t("sub.editor_sub"),
+    body,
+    confirmText: t("sub.confirm"),
+    onConfirm: (dlg) => {
+      const name = nameInput.value.trim();
+      const id = idInput.value.trim();
+      const regions = subState.regions.filter((code) => selected.has(code));
+      if (!name) { toast(t("sub.err_name"), true); nameInput.focus(); return; }
+      if (!editing && id && !/^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(id)) {
+        toast(t("sub.err_id"), true); idInput.focus(); return;
+      }
+      if (!regions.length) { toast(t("sub.err_regions"), true); return; }
+      saveSubGroup({ group, name, id, regions });
+      dlg.close();
+    },
+  });
+}
+
+// Optimistic save: the list updates and the dialog closes at once; a
+// failed request rolls the list back and reports the error.
+async function saveSubGroup({ group, name, id, regions }) {
+  const editing = Boolean(group);
+  const before = subState.groups;
+  const optimistic = {
+    id: editing ? group.id : (id || `tmp-${Date.now().toString(36)}`),
+    name,
+    enabled: editing ? group.enabled : true,
+    nodes: regions.map((code) => subState.nodeByRegion.get(code)
+      || { region: { code, name_zh: regionName(code, "zh"), name_en: regionName(code, "en") } }),
+    _pending: !editing && !id,
+  };
+  subState.groups = editing
+    ? before.map((g) => (g.id === group.id ? optimistic : g))
+    : [optimistic, ...before];
+  renderSubscriptions();
+  try {
+    const saved = editing
+      ? await api("PUT", `/api/subscriptions/${encodeURIComponent(group.id)}`,
+        { name, enabled: group.enabled, regions })
+      : await api("POST", "/api/subscriptions",
+        { id: id || undefined, name, enabled: true, regions });
+    if (saved && saved.id) {
+      subState.groups = subState.groups.map((g) => (g === optimistic ? saved : g));
+      rememberNodes();
+      renderSubscriptions();
+    }
+  } catch (error) {
+    subState.groups = before;
+    renderSubscriptions();
+    reportError(error);
+  }
+}
+
+function openSubPreview(group) {
+  const nodes = group.nodes || [];
+  const rows = nodes.map((node) => {
+    const ready = Boolean(node.host && node.uuid);
+    const btn = el("button", { class: "btn sm", type: "button", disabled: !ready });
+    btn.append(el("span", { text: t("sub.copy_node_btn") }));
+    btn.addEventListener("click", () => subCopy(nodeLink(node), btn));
+    return el("div", { class: "sub-link-row" },
+      el("span", { class: "sub-link-name", text: nodeDisplayName(node) }),
+      el("span", { class: "chip", text: node.region.code }),
+      btn);
+  });
+  openSubDialog({
+    title: group.name,
+    subtitle: t("sub.region_nodes", { count: nodes.length }),
+    body: rows.length ? rows : [el("p", { class: "muted", text: t("sub.no_nodes") })],
+    confirmText: t("common.close"),
+    hideCancel: true,
+    onConfirm: (dlg) => dlg.close(),
+  });
+}
+
+function openSubQr(group) {
+  const url = groupUrl(group);
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  const count = qr.getModuleCount();
+  const scale = 8;
+  const canvas = el("canvas", { class: "sub-qr-canvas", width: count * scale, height: count * scale });
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#000000";
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (qr.isDark(row, col)) ctx.fillRect(col * scale, row * scale, scale, scale);
+    }
+  }
+  const linkInput = el("input", { type: "text", readonly: true, value: url, class: "mono" });
+  linkInput.addEventListener("focus", () => linkInput.select());
+  openSubDialog({
+    title: group.name,
+    subtitle: t("sub.qr_subtitle"),
+    body: [
+      el("div", { class: "sub-qr-wrap" }, canvas),
+      el("label", { class: "field" }, el("span", { text: t("sub.link") }), linkInput),
+    ],
+    confirmText: t("common.close"),
+    hideCancel: true,
+    onConfirm: (dlg) => dlg.close(),
+  });
+}
+
+function openSubCopy(group) {
+  const known = new Map(SUB_FORMATS.map((format) => [format.id, format]));
+  const formats = (subState.formats.length ? subState.formats : SUB_FORMATS.map((f) => f.id))
+    .map((id) => known.get(id) || { id, label: null, icon: "link" });
+  const rows = formats.map((format) => {
+    const btn = el("button", { class: "btn sm sub-fmt-copy", type: "button" });
+    btn.append(el("span", { text: t("common.copy") }));
+    btn.addEventListener("click", () => subCopy(groupUrl(group, format.id), btn));
+    return el("div", { class: "sub-fmt-row" },
+      el("span", { class: "sub-fmt-icon" }, icon(format.icon)),
+      el("span", { class: "sub-fmt-name", text: format.label ? t(format.label) : format.id }),
+      btn);
+  });
+  openSubDialog({
+    title: t("sub.copy_title"),
+    body: [
+      el("p", { class: "muted sub-copy-note", text: t("sub.copy_note1") }),
+      el("p", { class: "muted sub-copy-note", text: t("sub.copy_note2") }),
+      ...rows,
+    ],
+    confirmText: t("sub.confirm"),
+    onConfirm: (dlg) => dlg.close(),
+  });
+}
+
+$("#sub-add")?.addEventListener("click", () => openSubEditor(null));
+$("#sub-search")?.addEventListener("input", (event) => {
+  subState.search = event.target.value;
+  renderSubscriptions();
 });
 
 // ------------------------------------------------------------ navigation
@@ -717,165 +1151,6 @@ function renderNotices(notices) {
 function hostPort(host, port) {
   return host.includes(":") ? `[${host}]:${port}` : `${host}:${port}`;
 }
-
-// Routing settings: the rule lists are textareas (one rule per line) and
-// the update interval is edited in days.
-function fillRoutingFields(routing) {
-  $("#routing-proxy").value = (routing.proxy || []).join("\n");
-  $("#routing-direct").value = (routing.direct || []).join("\n");
-  $("#routing-block").value = (routing.block || []).join("\n");
-  $("#routing-warp").value = (routing.warp || []).join("\n");
-  const services = routing.warp_services || [];
-  for (const box of document.querySelectorAll(".warp-service")) box.checked = services.includes(box.value);
-  const hours = parseInt((String(routing.update_interval || "").match(/(\d+)h/) || [])[1] || "240", 10);
-  $("#routing-days").value = Math.max(1, Math.round(hours / 24));
-  syncAdsSwitch();
-}
-
-// "Block ads" is a shortcut for one Block rule, which the list shows too.
-const ADS_RULE = "geosite:category-ads-all";
-
-function blockLines() {
-  return $("#routing-block").value.split("\n").map((line) => line.trim()).filter(Boolean);
-}
-
-function syncAdsSwitch() {
-  $("#routing-ads").checked = blockLines().some((rule) => rule.toLowerCase() === ADS_RULE);
-}
-
-$("#routing-ads").addEventListener("change", (event) => {
-  const others = blockLines().filter((rule) => rule.toLowerCase() !== ADS_RULE);
-  $("#routing-block").value = (event.target.checked ? [...others, ADS_RULE] : others).join("\n");
-});
-$("#routing-block").addEventListener("input", syncAdsSwitch);
-
-function routingFromForm(config) {
-  const lines = (selector) => $(selector).value.split("\n").map((line) => line.trim()).filter(Boolean);
-  config.routing = config.routing || {};
-  config.routing.proxy = lines("#routing-proxy");
-  config.routing.direct = lines("#routing-direct");
-  config.routing.block = lines("#routing-block");
-  config.routing.warp = lines("#routing-warp");
-  config.routing.warp_services = [...document.querySelectorAll(".warp-service")].filter((box) => box.checked).map((box) => box.value);
-  const days = Math.min(365, Math.max(1, parseInt($("#routing-days").value, 10) || 10));
-  config.routing.update_interval = `${days * 24}h`;
-}
-
-async function loadRoutingStatus() {
-  renderRoutingStatus(await api("GET", "/api/routing"));
-}
-
-function renderRoutingStatus(view) {
-  state.regionRules = view.region_rules || [];
-  renderSourceSelect(view.sources || []);
-  const [label, cls, note] = !view.enabled ? ["Off", "", "Everything goes through Mozilla"]
-    : view.active ? ["On", "ok", ""]
-    : ["Not working", "bad", `Everything goes through Mozilla: ${view.error || "the files are loading"}`];
-  // Node.replaceChildren writes null as the text "null"; leave it out.
-  $("#routing-state").replaceChildren(...[
-    el("span", { class: `chip ${cls}`, text: view.updating ? "Downloading…" : label }),
-    note ? el("span", { class: "muted small", text: note }) : null,
-  ].filter(Boolean));
-  const files = view.files || [];
-  // The oldest file says when the files were last brought up to date.
-  const oldest = files.map((f) => validDate(f.updated_at)).filter(Boolean).sort((a, b) => a - b)[0];
-  $("#routing-files").replaceChildren(...[
-    files.length
-      ? el("span", { text: `Updated ${relative(oldest)}` })
-      : el("span", { text: "Not downloaded yet" }),
-    files.length ? el("span", { class: "muted", text: files.map((f) => `${f.name} ${(f.size / 1048576).toFixed(1)} MB`).join(" · ") }) : null,
-    view.last_error ? el("span", { class: "form-error", text: `The last update failed: ${view.last_error}` }) : null,
-    // Rules whose tags these lists lack are left out; another source has them.
-    (view.missing_tags || []).length
-      ? el("span", { class: "form-error", text: `Not in these lists, so left out: ${view.missing_tags.join(", ")}. Choose another source.` })
-      : null,
-  ].filter(Boolean));
-}
-
-// The list source fills the two URL fields; URLs typed by hand make it
-// "Set by hand".
-function renderSourceSelect(sources) {
-  state.listSources = sources;
-  const select = $("#routing-source");
-  if (select.options.length !== sources.length + 1) {
-    select.replaceChildren(el("option", { value: "", text: "Set by hand (the URLs below)" }), ...sources.map((s) => el("option", { value: s.id, text: s.name })));
-  }
-  syncSourceSelect();
-}
-
-function syncSourceSelect() {
-  const site = $('#settings-form input[name="routing.geosite_url"]').value.trim();
-  const ip = $('#settings-form input[name="routing.geoip_url"]').value.trim();
-  const match = (state.listSources || []).find((s) => s.geosite_url === site && s.geoip_url === ip);
-  $("#routing-source").value = match ? match.id : "";
-}
-
-$("#routing-source").addEventListener("change", (event) => {
-  const src = (state.listSources || []).find((s) => s.id === event.target.value);
-  if (!src) return;
-  $('#settings-form input[name="routing.geosite_url"]').value = src.geosite_url;
-  $('#settings-form input[name="routing.geoip_url"]').value = src.geoip_url;
-  updateDirty();
-});
-for (const name of ["routing.geosite_url", "routing.geoip_url"]) {
-  $(`#settings-form input[name="${name}"]`).addEventListener("input", syncSourceSelect);
-}
-
-// Restore puts the saved region's rules back at the top of the Direct
-// list, keeping the user's own; Save settings applies it.
-$("#routing-restore").addEventListener("click", () => {
-  const box = $("#routing-direct");
-  const presets = state.regionRules || [];
-  const seen = new Set(presets.map((rule) => rule.toLowerCase()));
-  const own = box.value.split("\n").map((line) => line.trim()).filter((line) => line && !seen.has(line.toLowerCase()));
-  box.value = [...presets, ...own].join("\n");
-  updateDirty();
-  toast("The country's rules are back in the list; save to apply them");
-});
-
-// The destination test asks the service where a destination goes.
-const ROUTE_LABELS = { direct: ["Direct", "ok"], proxy: ["Through Mozilla", "accent"], block: ["Blocked", "bad"] };
-
-async function testDestination() {
-  const box = $("#route-test-result");
-  const target = $("#route-target").value.trim();
-  if (!target) return;
-  await busy($("#route-test"), "Testing…", async () => {
-    try {
-      const r = await api("POST", "/api/routing/test", { target });
-      const [label, cls] = ROUTE_LABELS[r.route] || [r.route, ""];
-      const where = r.port ? hostPort(r.host, r.port) : r.host;
-      const why = r.rule ? `by the rule ${r.rule}` : r.note || "no rule matches";
-      // Node.replaceChildren writes null as the text "null"; leave it out.
-      box.replaceChildren(...[
-        el("span", { class: `chip ${cls}`, text: label }),
-        el("code", { text: where }),
-        el("span", { class: "muted", text: why + (r.resolved ? ` (looked up through Mozilla: ${r.resolved})` : "") }),
-        r.port_refused ? el("span", { class: "warn-line", text: `Mozilla's proxy does not connect to port ${r.port}; it connects to 80, 443, 8080, and 8443 only. A Direct rule for this destination would let it open.` }) : null,
-      ].filter(Boolean));
-    } catch (error) {
-      box.replaceChildren(el("span", { class: "form-error", text: error.message }));
-    }
-  });
-}
-
-$("#route-test").addEventListener("click", testDestination);
-$("#route-target").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault(); // not the settings form's submit
-    testDestination();
-  }
-});
-
-$("#routing-update").addEventListener("click", (event) => busy(event.currentTarget, "Downloading…", async () => {
-  try {
-    renderRoutingStatus(await api("POST", "/api/routing/update"));
-    toast("Routing lists updated");
-  } catch (error) {
-    reportError(error);
-    loadRoutingStatus().catch(() => {});
-  }
-}));
 
 // The Help page's connection card shows the SOCKS5 address and a share
 // link (socks://base64(user:password)@host:port#name, as v2rayN and v2rayNG
@@ -1814,7 +2089,7 @@ $("#relay-test-copy").addEventListener("click", () => copyText($("#relay-test-lo
 $("#relay-test-close").addEventListener("click", () => $("#relay-test-dialog").close());
 $("#relay-test-dialog").addEventListener("close", () => relayTestAbort?.abort());
 
-const INT_FIELDS = ["proxy.upstream_connections", "proxy.max_connections", "network.warp_mtu"];
+const INT_FIELDS = ["proxy.upstream_connections", "proxy.max_connections"];
 const FLOAT_FIELDS = ["accounts.switch_threshold_percent"];
 
 function getPath(object, path) {
@@ -1855,13 +2130,8 @@ async function loadSettings() {
   fillListen("proxy", settings.config.proxy.listen);
   fillListen("dash", settings.config.dashboard.listen);
   fillUpstreamProxy(settings.config.network && settings.config.network.upstream_proxy);
-  fillWarpMode(settings.config.network || {});
-  loadWarp().catch(() => {});
   renderLocationSelect(settings.config.proxy);
   renderDNSFields(settings.config.dns && settings.config.dns.servers);
-  fillRoutingFields(settings.config.routing || {});
-  $("#system-proxy-row").hidden = !(state.status && state.status.system_proxy_supported);
-  loadRoutingStatus().catch(() => {});
   // The folders, each with a copy button.
   const folder = (label, path) => el("div", { class: "folder" },
     el("span", { class: "set-ic" }, icon("folder")),
@@ -1946,10 +2216,8 @@ function collectSettings() {
   // Another proxy: its kind is found out again, unless its address says it.
   if (upstream !== (config.network.upstream_proxy || "")) config.network.upstream_proxy_type = "";
   config.network.upstream_proxy = upstream;
-  warpModeToConfig(config.network, $("#f-warp-mode").value);
   config.dns = config.dns || {};
   config.dns.servers = dnsServersFromForm();
-  routingFromForm(config);
   const locationChoice = form.location.value;
   if (locationChoice === "__server__") config.proxy.country = "";
   else { config.proxy.country = locationChoice; config.proxy.server = ""; }
@@ -1966,99 +2234,6 @@ function updateDirty() {
 
 $("#f-upstream-on").addEventListener("change", requireUpstreamProxy);
 
-// WARP: network.warp_enabled, warp_always, and warp_only, as one mode.
-const WARP_MODE_HINTS = {
-  auto: "Connects to Mozilla directly first, and through WARP if that fails.",
-  always: "The connection to Mozilla always goes through WARP.",
-  only: "Mozilla is skipped and everything goes through WARP.",
-  off: "WARP isn't used.",
-};
-
-function warpModeOf(network) {
-  if (network.warp_only) return "only";
-  if (!network.warp_enabled) return "off";
-  return network.warp_always ? "always" : "auto";
-}
-
-function warpModeToConfig(network, mode) {
-  network.warp_enabled = mode !== "off";
-  network.warp_always = mode === "always";
-  network.warp_only = mode === "only";
-}
-
-function fillWarpMode(network) {
-  const select = $("#f-warp-mode");
-  select.value = warpModeOf(network);
-  select.dataset.saved = select.value;
-  $("#warp-mode-hint").textContent = WARP_MODE_HINTS[select.value];
-}
-
-$("#f-warp-mode").addEventListener("change", (event) => {
-  const select = event.target;
-  // WARP alone leaves Mozilla out: asked first.
-  if (select.value === "only" && !confirm("Use WARP only?\n\nMozilla won't be used, and all connections will go through WARP. Are you sure?")) {
-    select.value = select.dataset.previous || select.dataset.saved || "auto";
-  }
-  select.dataset.previous = select.value;
-  $("#warp-mode-hint").textContent = WARP_MODE_HINTS[select.value];
-  updateDirty();
-});
-
-// What the WARP engine is doing (GET /api/warp): whether this build has
-// it, whether it carries the connections, where, and its last lines.
-async function loadWarp() {
-  const info = await api("GET", "/api/warp");
-  const missing = !info.available;
-  $("#warp-missing").hidden = !missing;
-  $("#f-warp-mode").disabled = missing;
-  $("#warp-test").disabled = missing;
-  $("#warp-status-row").hidden = missing;
-  let status;
-  if (missing) status = "";
-  else if (!info.on && !info.only) status = "Off: connections never go through WARP.";
-  else if (info.active || info.only) {
-    status = info.ready ? "Connections go through WARP" : "WARP is finding a way through. Please wait.";
-    if (info.ready && info.colo) status += ` · Cloudflare ${info.colo_city || info.colo}`;
-    if (info.ready && info.latency) status += ` · ${info.latency}`;
-  } else status = info.ready ? "Ready as a backup." : "Standing by: used only if Mozilla does not connect.";
-  if (info.network) status += ` · Your network: ${info.network}`;
-  $("#warp-status").textContent = status;
-  const lines = info.lines || [];
-  $("#warp-log-row").hidden = missing || lines.length === 0;
-  $("#warp-log").textContent = lines.join("\n");
-  fillWarpChoices();
-}
-
-// The server names the engine chooses among (the update manifest's, then
-// the build's), offered under the SNI field, with the one in use.
-function fillWarpChoices() {
-  const warp = (state.status && state.status.warp) || {};
-  $("#warp-sni-names").replaceChildren(...(warp.sni_names || []).map((name) => el("option", { value: name })));
-  $("#warp-sni-hint").textContent = warp.sni
-    ? `The name WARP's TLS handshake sends; now ${warp.sni}`
-    : "The name WARP's TLS handshake sends";
-  // The obfuscation profile is for HTTP/3 only.
-  $("#warp-noize-row").hidden = $("#f-warp-transport").value !== "h3";
-}
-$("#f-warp-transport").addEventListener("change", fillWarpChoices);
-
-$("#warp-test").addEventListener("click", async () => {
-  const button = $("#warp-test");
-  const out = $("#warp-test-result");
-  button.disabled = true;
-  out.textContent = "Testing… (WARP starts for the test when it is not running; a first search can take a while)";
-  try {
-    const r = await api("POST", "/api/warp/test");
-    out.textContent = r.ok
-      ? `Works: ${r.ms} ms${r.colo ? " · Cloudflare " + (r.colo_city || r.colo) : ""}${r.country ? " · WARP's own exit " + r.country : ""}${r.ip ? " (" + r.ip + ")" : ""}`
-      : `Did not work: ${r.error || "no answer"}`;
-  } catch (err) {
-    out.textContent = `Did not work: ${err.message}`;
-  } finally {
-    button.disabled = false;
-    loadWarp().catch(() => {});
-  }
-});
 $("#settings-form").addEventListener("input", updateDirty);
 $("#settings-form").addEventListener("change", updateDirty);
 $("#settings-discard").addEventListener("click", () => loadSettings().catch(reportError));

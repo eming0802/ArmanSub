@@ -56,8 +56,11 @@ func TestFlagEmojiAndNodeName(t *testing.T) {
 	if got := custom.NodeName(); got != "🇽🇽 测试地区" {
 		t.Errorf("custom NodeName = %q", got)
 	}
-	if _, err := (Region{Code: "XX"}).Normalize(); !errors.Is(err, ErrInvalidNode) {
-		t.Errorf("unknown code without names: err = %v", err)
+	// Unknown code without names falls back to the code (auto-discovered
+	// regions must work before the catalog learns their names).
+	unknown, err := (Region{Code: "XX"}).Normalize()
+	if err != nil || unknown.NodeName() != "🇽🇽 XX" {
+		t.Errorf("unknown code fallback: %+v err = %v", unknown, err)
 	}
 	// A region name carrying the forbidden word is rejected outright.
 	if _, err := (Region{Code: "JP", NameZH: "Firefox 日本"}).Normalize(); !errors.Is(err, ErrInvalidNode) {

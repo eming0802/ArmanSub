@@ -78,7 +78,9 @@ func (r Region) Normalize() (Region, error) {
 		}
 	}
 	if out.NameZH == "" && out.NameEN == "" {
-		return Region{}, fmt.Errorf("%w: region %s needs a Chinese or English name (not in the built-in catalog)", ErrInvalidNode, out.Code)
+		// Auto-discovered regions must work before the catalog learns
+		// their names; the code is the display fallback.
+		out.NameEN = out.Code
 	}
 	for _, name := range []string{out.NameZH, out.NameEN} {
 		if err := validateDisplayName(name); err != nil {
@@ -111,6 +113,7 @@ var regionCatalog = map[string]Region{
 	"AT": {"AT", "奥地利", "Austria"},
 	"AU": {"AU", "澳大利亚", "Australia"},
 	"BE": {"BE", "比利时", "Belgium"},
+	"BG": {"BG", "保加利亚", "Bulgaria"},
 	"BR": {"BR", "巴西", "Brazil"},
 	"CA": {"CA", "加拿大", "Canada"},
 	"CH": {"CH", "瑞士", "Switzerland"},
@@ -125,6 +128,7 @@ var regionCatalog = map[string]Region{
 	"FI": {"FI", "芬兰", "Finland"},
 	"FR": {"FR", "法国", "France"},
 	"GB": {"GB", "英国", "United Kingdom"},
+	"GH": {"GH", "加纳", "Ghana"},
 	"GR": {"GR", "希腊", "Greece"},
 	"HK": {"HK", "香港", "Hong Kong"},
 	"HU": {"HU", "匈牙利", "Hungary"},
