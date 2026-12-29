@@ -153,6 +153,36 @@ function applyTitle(){
   const v=tr(titleRec.orig); titleRec.applied=v;
   if(document.title!==v)document.title=v;
 }
+
+const LOCK_SEL=".card,.account,.toolbar-row,.page-head,.login-card";
+const lockMax=new WeakMap();
+function lockCards(){
+  document.querySelectorAll(LOCK_SEL).forEach(el=>{
+    if(el.classList.contains("table-card"))return;
+    const h=el.getBoundingClientRect().height;
+    if(h>0){const m=Math.max(lockMax.get(el)||0,h);lockMax.set(el,m);el.style.minHeight=m+"px";}
+  });
+}
+let resizeT=null;
+window.addEventListener("resize",()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{
+  document.querySelectorAll(LOCK_SEL).forEach(el=>{lockMax.delete(el);el.style.minHeight="";});
+  premeasure();
+},250);});
+let preDone=false;
+function premeasure(){
+  if(!document.body)return;
+  const views=[...document.querySelectorAll("section.view")];
+  const cur=LANG;
+  for(const v of views){
+    const wasHidden=v.hidden;
+    if(wasHidden){v.hidden=false;v.style.visibility="hidden";}
+    lockCards();
+    LANG=cur==="zh"?"en":"zh";translateNode(document.body);lockCards();
+    LANG=cur;translateNode(document.body);lockCards();
+    if(wasHidden){v.hidden=true;v.style.visibility="";}
+  }
+  document.documentElement.lang=cur==="zh"?"zh-CN":"en";
+}
 function placeLangToggle(){
   const theme=document.getElementById("theme-toggle");
   if(!theme)return;
@@ -165,8 +195,10 @@ function placeLangToggle(){
       LANG=LANG==="zh"?"en":"zh";
       try{localStorage.setItem("arman-lang",LANG);}catch(e){}
       document.documentElement.lang=LANG==="zh"?"zh-CN":"en";
+      lockCards();
       placeLangToggle();
       if(document.body)translateNode(document.body);
+      lockCards();
       applyTitle();
       window.dispatchEvent(new CustomEvent("arman-lang-change",{detail:{lang:LANG}}));
     });
@@ -184,6 +216,7 @@ function run(){
   placeLangToggle();
   if(document.body)translateNode(document.body);
   applyTitle();
+  premeasure();
 }
 const origConfirm=window.confirm.bind(window);
 window.confirm=function(msg){return origConfirm(tr(String(msg)));};
@@ -194,6 +227,8 @@ function flush(){
   const nodes=[...pending]; pending.clear();
   for(const n of nodes){ if(n.isConnected!==false)translateNode(n); }
   placeLangToggle(); applyTitle();
+  const app=document.getElementById("app");
+  if(!preDone&&app&&!app.hidden){preDone=true;setTimeout(premeasure,400);setTimeout(premeasure,1600);setTimeout(premeasure,3200);}
 }
 new MutationObserver(muts=>{
   for(const m of muts){
