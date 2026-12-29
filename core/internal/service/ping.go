@@ -8,11 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/evasion"
 	"github.com/armanlife/arman-vpn-client/core/internal/logx"
 	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
-	"github.com/armanlife/arman-vpn-client/core/internal/warp"
 )
 
 const (
@@ -108,42 +105,7 @@ var pingWarpWait = 45 * time.Second
 // directly), directly the locations do not answer, and a person would have
 // to connect first to see any figure. The engine is started when needed;
 // with the proxy off it stops after a while unused (idleWarp).
-func (d *Daemon) pingThroughWarp(ctx context.Context, force bool) (context.Context, bool) {
-	n := d.config().Network
-	if !warpWanted(n) || warpActive.Load() {
-		return ctx, false
-	}
-	if !warp.Default.Ready() {
-		if !force {
-			op := d.operator(ctx)
-			if evasion.NetworkMemory().Strikes(warpDir, op.key) == 0 {
-				return ctx, false
-			}
-			logx.Info("WARP: this network reached Mozilla only through WARP lately; measuring the locations through it network=%q", op.key)
-		}
-		if _, err := d.startWarp(ctx); err != nil {
-			logx.Warn("WARP: %s", logx.Err(err))
-			return ctx, false
-		}
-		defer d.idleWarp()
-		wait, cancel := context.WithTimeout(ctx, pingWarpWait)
-		err := warp.Default.WaitReady(wait)
-		cancel()
-		if err != nil {
-			logx.Warn("WARP: no tunnel in time for the measurement err=%s", logx.Err(err))
-			return ctx, false
-		}
-	}
-	addr := warp.Default.Address()
-	if addr == "" {
-		return ctx, false
-	}
-	via, err := resolver.Through(ctx, addr)
-	if err != nil {
-		return ctx, false
-	}
-	return via, true
-}
+func (d *Daemon) pingThroughWarp(ctx context.Context, force bool) (context.Context, bool) { return ctx, false }
 
 // offPassMargin is how long before its expiry a kept pass is replaced.
 const offPassMargin = 2 * time.Minute

@@ -49,9 +49,6 @@ type ControllerConfig struct {
 	// Transports are the transports to try, the first first
 	// (TransportOrder); empty is HTTP/2 then HTTP/1.1.
 	Transports []string
-	// WarpOnly opens every tunnel through WARP alone, not Mozilla
-	// (warp_session.go); Pass is then only a placeholder.
-	WarpOnly   bool
 	Sessions   int
 	StatusFile string
 	Accounts   *AccountPool // optional; multi-account mode with threshold failover
@@ -132,8 +129,6 @@ type Controller struct {
 
 	// transports is the transport in use and the ones to try after it.
 	transports *transportState
-	// warpOnly: tunnels go through WARP alone, with no pass to renew.
-	warpOnly bool
 
 	closeOnce sync.Once
 	closeErr  error
@@ -155,9 +150,6 @@ func NewController(cfg ControllerConfig) (*Controller, error) {
 	noteRecommended(cfg.ProxyURL, cfg.Server.IsRecommended())
 	transports := newTransportState(cfg.Transports)
 	baseFactory := func(target *url.URL, token string) (proxySession, error) {
-		if cfg.WarpOnly {
-			return warpSession{}, nil
-		}
 		switch transports.current() {
 		case TransportH3:
 			// QUIC would go straight to Mozilla, around WARP or the
@@ -219,7 +211,6 @@ func NewController(cfg ControllerConfig) (*Controller, error) {
 		location:       cfg.Location,
 		failover:       cfg.Failover,
 		transports:     transports,
-		warpOnly:       cfg.WarpOnly,
 		fallback:       cfg.Fallback,
 		quotaCheckNow:  make(chan struct{}, 1),
 		done:           make(chan struct{}),
@@ -299,7 +290,7 @@ func (c *Controller) openTunnel(authority, clientKey string) (net.Conn, error) {
 			// Through WARP alone there is no session to rebuild: one
 			// destination WARP refused fails alone, and WARP brings itself
 			// back up.
-			if !shouldRebuildProxySession(err) || c.warpOnly {
+			if !shouldRebuildProxySession(err) {
 				release()
 				return nil, err
 			}
@@ -344,7 +335,7 @@ func (c *Controller) openTunnel(authority, clientKey string) (net.Conn, error) {
 // the handshake through and stalls what follows, so the redial goes to
 // another. A refusal (an HTTP status) is an answer: the path works.
 func (c *Controller) noteDeadPath(ms *managedSession, cause error) {
-	if ms == nil || !ms.tried.Load() || ms.opened.Load() || c.warpOnly || cause == nil {
+	if ms == nil || !ms.tried.Load() || ms.opened.Load() || cause == nil {
 		return
 	}
 	var answered *proxyConnectHTTPError

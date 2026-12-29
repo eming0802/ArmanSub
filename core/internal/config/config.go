@@ -24,7 +24,6 @@ import (
 	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
 	"github.com/armanlife/arman-vpn-client/core/internal/hellosplit"
 	"github.com/armanlife/arman-vpn-client/core/internal/resolver"
-	"github.com/armanlife/arman-vpn-client/core/internal/routing"
 	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
 )
 
@@ -484,8 +483,8 @@ func Default() Config {
 			WarpServices:   []string{},
 			Warp:           []string{},
 			WarpOtherPorts: false,
-			GeoSiteURL:     routing.DefaultGeoSiteURL,
-			GeoIPURL:       routing.DefaultGeoIPURL,
+			GeoSiteURL:     "",
+			GeoIPURL:       "",
 			UpdateInterval: Duration(DefaultRoutingUpdateInterval),
 		},
 	}
@@ -522,8 +521,6 @@ func ResetConnection(cfg Config) Config {
 	cfg.Tun.MTU = def.Tun.MTU
 	cfg.Tun.QUIC = def.Tun.QUIC
 	// The lists the rules read: the region's usual set (the region stays).
-	src := routing.RegionSource(cfg.Routing.Region)
-	cfg.Routing.GeoSiteURL, cfg.Routing.GeoIPURL = src.GeoSiteURL, src.GeoIPURL
 	cfg.Routing.UpdateInterval = def.Routing.UpdateInterval
 	return cfg
 }
@@ -635,7 +632,7 @@ func Load(path string) (cfg Config, created bool, err error) {
 		cfg.DNS.Servers = []string{}
 	}
 	if cfg.Routing.Direct == nil {
-		cfg.Routing.Direct = routing.RegionRules(cfg.Routing.Region)
+		cfg.Routing.Direct = []string{}
 	}
 	if cfg.Routing.Block == nil {
 		cfg.Routing.Block = []string{}
@@ -644,7 +641,7 @@ func Load(path string) (cfg Config, created bool, err error) {
 	// Version 1 added the region's preset rules by itself; they are in
 	// the Direct list now, where the user can change them.
 	if cfg.Version < 2 {
-		cfg.Routing.Direct = routing.WithRegionRules(cfg.Routing.Region, cfg.Routing.Direct)
+		
 		rewrite = true
 	}
 	if err := cfg.Validate(); err != nil {
@@ -923,38 +920,7 @@ func (c Config) Validate() error {
 	if err := ValidateUpstreamProxy(c.Network, c.Proxy.Listen); err != nil {
 		return fmt.Errorf("network.upstream_proxy: %w", err)
 	}
-	if err := validateWarp(c.Network); err != nil {
-		return err
-	}
-	r := c.Routing
-	if err := routing.ValidateRegion(r.Region); err != nil {
-		return fmt.Errorf("routing.region: %w", err)
-	}
-	if err := routing.Validate(r.Direct); err != nil {
-		return fmt.Errorf("routing.direct: %w", err)
-	}
-	if err := routing.Validate(r.Block); err != nil {
-		return fmt.Errorf("routing.block: %w", err)
-	}
-	if err := routing.Validate(r.Warp); err != nil {
-		return fmt.Errorf("routing.warp: %w", err)
-	}
-	if err := routing.Validate(r.Proxy); err != nil {
-		return fmt.Errorf("routing.proxy: %w", err)
-	}
-	for _, name := range r.WarpServices {
-		if WarpServiceRules[name] == nil {
-			return fmt.Errorf("routing.warp_services: unknown service %q", name)
-		}
-	}
-	for field, u := range map[string]string{"routing.geosite_url": r.GeoSiteURL, "routing.geoip_url": r.GeoIPURL} {
-		if !strings.HasPrefix(strings.ToLower(u), "https://") {
-			return fmt.Errorf("%s must be an https URL", field)
-		}
-	}
-	if r.UpdateInterval.Duration() < time.Hour {
-		return errors.New("routing.update_interval must be at least 1h")
-	}
+	_ = c.Routing // native: routing removed, field kept for config compat
 	switch c.SystemProxy.Mode {
 	case SystemProxySet, SystemProxyClear, SystemProxyTun:
 	default:

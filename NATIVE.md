@@ -1,11 +1,3 @@
-# Native (direct-modified) branch
+# Native 分支说明
 
-Server-core only variant, modified directly from upstream source (no patch layer / no custom/).
-
-Removed: Flutter app (app/), mobile bindings (core/mobile/), TUN entrypoint (core/cmd/arman-vpn-tun/), non-Linux build scripts, screenshots.
-
-Force-disabled by default in core config: WARP, routing region/direct rules, WARP services, WARP other-ports. System proxy defaults to clear (proxy-only).
-
-Note: deep internal packages for TUN/WARP/routing/desktop/update remain in tree because they are referenced by service/config; they are not enabled in this variant. Full package excision requires a Go toolchain build-verified refactor (upstream go.mod: go 1.27.2).
-
-Patch variant lives on the `patch` branch (custom/ injection layer, upstream untouched).
+直接改原代码版，与 patch 分支并行。深删、订阅、32 地区多出口、保活、直接汉化语言包均已进核心，详见 README.md。线上部署仍为 patch 版，native 旁路验证通过前不切换，patch 版保留回滚。

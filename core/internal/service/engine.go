@@ -13,7 +13,6 @@ import (
 	"github.com/armanlife/arman-vpn-client/core/internal/logx"
 	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
 	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
-	"github.com/armanlife/arman-vpn-client/core/internal/warp"
 )
 
 // errNoAccounts reports that the service has no enabled account to use.
@@ -107,7 +106,6 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 	engine.selected, engine.selectionSource = d.expectedSelection(cfg)
 	engine.idle.lastUsed, engine.idle.sleeping = engine.startedAt, engine.startedAt
 	routed := proxy.NewRoutedOpener(&engineUpstream{d: d, engine: engine})
-	routed.SetRouter(d.currentRouter())
 	engine.routed = routed
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
 	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
@@ -117,13 +115,6 @@ func (d *Daemon) startEngine() (*proxyEngine, error) {
 		logx.Warn("the SOCKS5 proxy is reachable from other devices without a password; set proxy.username and proxy.password listen=%s", cfg.Proxy.Listen)
 	}
 	go proxy.ServeSOCKS(ln, socks)
-	tunUser, tunPassword := d.tunCredentials()
-	tunSOCKS := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, tunMaxConnections)
-	tunSOCKS.Auth = proxy.SOCKSCredentials(tunUser, tunPassword)
-	tunSOCKS.Notices = d.notices
-	tunSOCKS.Conns, tunSOCKS.Inbound, tunSOCKS.Transport = d.conns, "tun", engine.currentTransport
-	tunSOCKS.Allow, tunSOCKS.AllowUDP = d.TunnelAllows, d.TunnelAllowsUDP
-	engine.tunSOCKS = tunSOCKS
 	if err := proxy.WriteIdleStatus(engine.statusFile, proxy.StatusSleeping); err != nil {
 		logx.Warn("writing status file failed path=%s err=%s", engine.statusFile, logx.Err(err))
 	}
@@ -225,9 +216,6 @@ func (d *Daemon) connectEngine(ctx context.Context, e *proxyEngine) (*proxy.Cont
 	// Mozilla has one there, else in Europe.
 	if server == "" && country == "" && warpActive.Load() && !standIn {
 		codes := recommendedFallbackCountries
-		if colo, ok := warp.ColoOf(warp.Default.Info().Colo); ok {
-			codes = append([]string{colo.Country}, codes...)
-		}
 		for _, code := range codes {
 			if servers := proxy.LocationCandidates(countries, code); len(servers) > 0 {
 				logx.Info("WARP: using a fixed location for the recommended one from=%s to=%s country=%s",

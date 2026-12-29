@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -233,4 +234,10 @@ func liveShapedCountries() []serverlist.Country {
 		{Name: "United Kingdom", Code: "GB", Locked: true, Cities: server("gb.example")},
 		{Name: "Recommended", Code: serverlist.RecommendedCountryCode, Cities: server("anycast.example")},
 	}
+}
+
+type recordingOpener struct { mu sync.Mutex; targets []string }
+func (o *recordingOpener) OpenTunnel(authority string) (net.Conn, error) {
+ o.mu.Lock(); o.targets = append(o.targets, authority); o.mu.Unlock()
+ return nil, errors.New("refused in the test")
 }

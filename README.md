@@ -1,202 +1,41 @@
-<div align="center">
+# Arman Native
 
-**🇺🇸 English** &nbsp;/&nbsp; [🇨🇳 简体中文](docs/readme/README_zh.md) &nbsp;/&nbsp; [🇷🇺 Русский](docs/readme/README_ru.md) &nbsp;/&nbsp; [🇮🇷 فارسی](docs/readme/README_fa.md)
+服务器版 Arman：直接改上游源码的分支，不是补丁注入版。补丁版在 `patch` 分支，上游原版零改动；本分支 `native` 把需要的功能做进核心，把不需要的整包删掉，以后自己维护、只挑上游有用的提交合并。
 
-</div>
-<br>
+非官方项目，与 Mozilla 无隶属关系。出口走 Mozilla/Fastly，账号配额与官方规则以 Mozilla 公开说明为准：每月 50GB（2027-01-31 前不限量为官方活动口径），超限暂停到下月。
 
-<p align="center"><img src="docs/images/logo.png" width="128" alt="Arman VPN"></p>
+## 删掉了什么
 
-<h1 align="center">Arman VPN</h1>
+Flutter App、移动绑定、TUN 全家桶、WARP、分流 routing、桌面托盘/系统代理、自更新、AppImage、Windows 过滤驱动等整包删除，依赖只剩 quic/utls/crypto/net 等必需项。面板里对应的路由一并移除，旧配置里的相关字段只保留兼容读取、不再生效。非 Web 端口不再走 WARP 兜底，直接报错或按 Mozilla 可达端口处理。
 
-<p align="center"><b>Unofficial project.</b> Arman VPN is an independent project. It is not made, owned, sponsored, or endorsed by Mozilla, and is not affiliated with Mozilla in any way. See the <a href="#disclaimer">disclaimer</a>.</p>
+## 融入了什么
 
-<div align="center">
+- **单进程多出口（A1）**：一个进程内每地区一个出口 Controller，共享同一账号池与 ProxyPass，不再是 32 个独立进程复制 33 份凭据。每地区一个本机 SOCKS5 监听（默认 18100 起，`ARMAN_REGION_SOCKS_BASE` 可改），供 sing-box 的 VLESS+WS 入站按地区转发。地区从服务器清单自动获取、排除推荐位置 REC，每小时同步，新地区自动出现、下线自动关闭；Controller 懒创建，冷门地区只占监听、不唤醒会话。
+- **订阅组**：本地 JSON 存储（数据目录 `subscriptions.json`，0600），面板 API 增删改、启停，订阅链接 `/app/sub/<id>?format=...`，ID 即令牌，停用返回 403、未知返回 404。格式八种：默认按 UA 探测、Clash/mihomo、sing-box 新版 1.14+、sing-box 旧版 1.12–1.13、Surge、Loon、V2Ray/Base64、Quantumult X。节点名国旗加中文地区名，不带 Firefox。
+- **保活**：核心定时器每 30 分钟串行错峰探活已唤醒地区，失败重试一次、重启上限与熔断按保守策略，冷门地区正常休眠、首连自动唤醒。
+- **中英直接汉化**：语言包 `lang-zh.json` / `lang-en.json` 各 537 条，代码用 `t(key)` 查包、静态文案显式 `data-i18n` 绑定，不扫 DOM 猜译。顶部语言按钮在日夜切换左边，切换不刷新。
 
-[![Downloads](https://img.shields.io/github/downloads/armanlife/arman-vpn-client/total?style=flat-square&logo=github&label=Downloads)](https://github.com/armanlife/arman-vpn-client/releases)
-[![Last Version](https://img.shields.io/github/v/release/armanlife/arman-vpn-client?style=flat-square&label=Version)](https://github.com/armanlife/arman-vpn-client/releases/latest)
-[![License](https://img.shields.io/github/license/armanlife/arman-vpn-client?style=flat-square&label=License)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-ArmanVPNClient-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/ArmanVPNClient)
+订阅节点生成需要环境变量：`ARMAN_SUB_HOST`（订阅域名）、`ARMAN_SUB_UUID`（VLESS UUID）、可选 `ARMAN_SUB_WS_PATH`（默认 `/ws/{code}`，`{code}` 为小写地区码）。不设则订阅组只能手工填节点。
 
-</div>
+## 构建与运行
 
-## What is Arman VPN?
+需要 Go 1.27.2 以上。
 
-**Arman VPN** is a free, open-source VPN that works with a Firefox Account. It carries your internet traffic through Mozilla's servers, on **Fastly**'s infrastructure, over secure **HTTP/1.1, HTTP/2, and HTTP/3** tunnels.
-
-For **Android, Windows, macOS, and Linux**; completely free, with no ads.
-
-<p align="center"><a href="https://raw.githubusercontent.com/armanlife/arman-vpn-client/main/docs/screenshots/main.webp" target="_blank"><img src="docs/screenshots/main.webp" width="720" alt="Arman VPN"></a></p>
-
-## 🚀 Main features
-
-✈️ Cross-platform: Android, Windows, macOS, and Linux
-
-📺 Android TV: works with the remote control
-
-⭐ Very easy to use, with a simple interface
-
-🆓 Free: 50 GB a month for every Firefox Account
-
-🌐 Mozilla's servers: choose a country with a ping test, or let the app pick the best server
-
-⚡ Fast, stable connections over HTTP/1.1, HTTP/2, and HTTP/3
-
-🦊 Looks like Firefox: connections to Mozilla start with Firefox's own TLS fingerprint (uTLS)
-
-🔀 Smart routing (split tunneling): choose the sites and apps that skip the VPN
-
-🧱 If your network blocks the connection: TLS fragmentation, upstream SOCKS5 proxy, and a [relay server](docs/relay/README.md)
-
-💾 Backup and import: your accounts and settings in one file, for another device or a server
-
-⚙️ Advanced connection options: IPv4, IPv6, or dual-stack, and a custom MTU
-
-🔒 Encrypted DNS (DNS over HTTPS)
-
-🌍 15 languages, including English, Persian, Chinese, and Russian
-
-🌙 Light and dark themes
-
-🛡 Open source, secure, and community-driven
-
-🔄 Automatic updates
-
-## 📸 Screenshots
-
-<p align="center">
-<img src="docs/screenshots/phone_01.webp" width="240" alt="Home">&nbsp;&nbsp;
-<img src="docs/screenshots/phone_02.webp" width="240" alt="Servers">&nbsp;&nbsp;
-<img src="docs/screenshots/phone_03.webp" width="240" alt="Settings">
-</p>
-
-## 📥 Download
-
-<table>
-<thead>
-<tr><th>System</th><th>Download</th></tr>
-</thead>
-<tbody>
-<tr><td>Android</td><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Android-universal.apk"><img src="https://img.shields.io/badge/APK-Universal-1a7f37?logo=android&logoColor=white" alt="APK Universal"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Android-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-2da44e?logo=android&logoColor=white" alt="APK ARMv8"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Android-armeabi-v7a.apk"><img src="https://img.shields.io/badge/APK-ARMv7-4ac26b?logo=android&logoColor=white" alt="APK ARMv7"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Android-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-6fdd8b?logo=android&logoColor=white" alt="APK x64"></a></td></tr>
-<tr><td>Android TV</td><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Android-universal.apk"><img src="https://img.shields.io/badge/APK-Universal-1a7f37?logo=android&logoColor=white" alt="APK Universal"></a></td></tr>
-<tr><td>Windows</td><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Windows-Setup-x64.exe"><img src="https://img.shields.io/badge/Setup-x64-0550ae?logo=windows&logoColor=white" alt="Setup x64"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Windows-x64.zip"><img src="https://img.shields.io/badge/Portable-x64-0969da" alt="Portable x64"></a></td></tr>
-<tr><td>macOS</td><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-macOS.dmg"><img src="https://img.shields.io/badge/DMG-Universal-24292f?logo=apple&logoColor=white" alt="DMG Universal"></a></td></tr>
-<tr><td rowspan="3">Linux</td><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Linux-x86_64.AppImage"><img src="https://img.shields.io/badge/AppImage-x86__64-d1580a?logo=linux&logoColor=white" alt="AppImage x86_64"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Linux-aarch64.AppImage"><img src="https://img.shields.io/badge/AppImage-ARM64-d1580a?logo=linux&logoColor=white" alt="AppImage ARM64"></a></td></tr>
-<tr><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Linux-amd64.deb"><img src="https://img.shields.io/badge/DEB-amd64-a80030?logo=debian&logoColor=white" alt="DEB amd64"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Linux-arm64.deb"><img src="https://img.shields.io/badge/DEB-ARM64-a80030?logo=debian&logoColor=white" alt="DEB ARM64"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Linux-x86_64.rpm"><img src="https://img.shields.io/badge/RPM-x86__64-294172?logo=fedora&logoColor=white" alt="RPM x86_64"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/Arman-VPN-Linux-aarch64.rpm"><img src="https://img.shields.io/badge/RPM-ARM64-294172?logo=fedora&logoColor=white" alt="RPM ARM64"></a></td></tr>
-<tr><td><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/arman-vpn-core-linux-amd64.tar.gz"><img src="https://img.shields.io/badge/Core-amd64-f0883e?logo=linux&logoColor=white" alt="Core amd64"></a><br><a href="https://github.com/armanlife/arman-vpn-client/releases/latest/download/arman-vpn-core-linux-arm64.tar.gz"><img src="https://img.shields.io/badge/Core-ARM64-f0883e?logo=linux&logoColor=white" alt="Core ARM64"></a></td></tr>
-</tbody>
-</table>
-
-**Which file should I download?**
-
-- **Android:** if you are not sure, take **Universal**; it installs on every phone. **ARMv8** is for most of today's phones and is smaller.
-- **Windows:** **Setup** is a normal installer; **Portable** needs no install and runs from any folder.
-- **Linux:** the app for a desktop; **Core** (not for a desktop) for a server, managed from a web panel.
-- **A server, in Docker:** the core image from the same release tag. See [Docker](#docker).
-
-## 💻 Install and update on Linux and macOS
-
-> Windows and Android users don't need this section: take the installer from the "Download" table above.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/armanlife/arman-vpn-client/main/install.sh | bash
+```sh
+cd core
+go build ./...
+go build -o arman-vpn-core ./cmd/arman-vpn-core
+./arman-vpn-core -data-dir ./user-data -plain
 ```
 
-### 🌐 Web panel
+面板默认 `http://127.0.0.1:10820/app/`，SOCKS5 默认 `127.0.0.1:10810`。服务器部署请给面板设登录、代理设账号密码，不要把无密码面板暴露公网。
 
-For Linux servers, Arman VPN has a **web panel** that opens in any browser and has everything the app has: managing accounts and data, choosing a server and testing delay, the connection test, the live log, and every setting.
+## 维护方式
 
-<p align="center"><img src="docs/screenshots/web.webp" width="720" alt="Web panel"></p>
+冻结上游基线接受分叉。定期看上游 release，只挑安全修复、Mozilla 接口适配、新地区与协议改进合并，每批编译与相关测试验证；无用功能更新不跟。改动集中在新文件（`internal/subscription/`、`service/regions.go`、`service/subscription_api.go`、语言包），少改原文件，降低挑合并冲突。
 
-- **Panel address:** `http://SERVER-IP:10820/app/`, with a username and password. The exact address is shown at the end of the install.
-- **Proxy:** SOCKS5 and HTTP on port `10810`, with a username and password of its own.
+## 风险提示
 
-### ⌨️ Managing from the terminal
+单账号多地区并发偏离官方设计用途，官方未公开针对多实例的明确条文，但保留暂停违规用户的权利。订阅只给自己用、不公开不转售，不多账号绕配额，保活保持保守间隔。出口是 Fastly 机房段、单地区池子不大，适合固定地区出口，不适合当大轮换 IP 池。
 
-On the server, run `sudo arman-vpn` to open the management menu:
-
-```text
-$ sudo arman-vpn
-
-  Arman VPN
-  ────────────────────────────────────────────────────────────────────────────
-    Service     ● running
-    Autostart   on
-  ────────────────────────────────────────────────────────────────────────────
-   0) Exit
-  ────────────────────────────────────────────────────────────────────────────
-   1) Update                                   arman-vpn update
-   2) Uninstall                                arman-vpn uninstall
-  ────────────────────────────────────────────────────────────────────────────
-   3) Set panel login                          arman-vpn panel
-   4) View panel info                          arman-vpn panel-info
-  ────────────────────────────────────────────────────────────────────────────
-   5) Status                                   arman-vpn status
-   6) Start                                    arman-vpn start
-   7) Stop                                     arman-vpn stop
-   8) Restart                                  arman-vpn restart
-   9) Show the log                             arman-vpn logs
-  ────────────────────────────────────────────────────────────────────────────
-  10) Enable autostart                         arman-vpn enable
-  11) Disable autostart                        arman-vpn disable
-  ────────────────────────────────────────────────────────────────────────────
-  12) Add a Firefox Account                    arman-vpn add-account
-  13) List the accounts                        arman-vpn list-accounts
-  ────────────────────────────────────────────────────────────────────────────
-  Enter a number [0-13]:
-```
-
-## OpenWrt routers
-
-To install on an OpenWrt router, see the [OpenWrt guide](docs/OPENWRT.md).
-
-## Docker
-
-The Linux core (the proxy and the web panel) is also a container image. A release tag `vX.Y.Z`, the same tag as the downloads above, publishes `ghcr.io/<owner>/<repository>:<version>`, plus the `v` form, the major and minor, and `latest`. The owner and repository are the GitHub repository that runs the workflow. The example uses the upstream name.
-
-```bash
-docker run -d --name arman-vpn --restart unless-stopped \
-  -p 10820:10820 -p 127.0.0.1:10810:10810 \
-  -v arman-vpn:/var/lib/arman-vpn \
-  ghcr.io/armanlife/arman-vpn-client:latest
-```
-
-The first start prints a panel login and a proxy login. Accounts and settings stay in the `arman-vpn` volume. See the [Docker guide](docs/DOCKER.md).
-
-## Known limitations
-
-<details>
-<summary>What Mozilla's servers do not carry</summary>
-
-- **TCP:** ports 80, 443, 8080, and 8443 only. Other ports, such as mail (25, 465, 587, 993) and SSH (22), are refused. Git over SSH to GitHub is the exception: it goes through port 443 by itself.
-- **UDP:** ports 80, 443, 3478, 8080, 8443, and 49152-65534 only. Calls and games on other ports do not go through. Browsers and most apps work normally.
-
-</details>
-
-## Special thanks
-
-Our sincere thanks to **Mozilla** and **Fastly**. Mozilla has always stood for a free, open, and private internet, and Fastly's fast and reliable network reaches people all over the world. This project stands on their work, and we are deeply grateful for it. Neither is involved in this project; see the [disclaimer](#disclaimer).
-
-## Acknowledgements
-
-Arman VPN is built on the work of these open-source projects:
-
-- [Flutter](https://flutter.dev)
-- [Go](https://go.dev)
-- [quic-go](https://github.com/quic-go/quic-go)
-- [uTLS](https://github.com/refraction-networking/utls)
-- [sing-tun](https://github.com/SagerNet/sing-tun)
-- [gVisor](https://gvisor.dev)
-- [Aether](https://github.com/CluvexStudio/Aether)
-- [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel)
-- [Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules)
-- [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat)
-- [iran-hosted-domains](https://github.com/bootmortis/iran-hosted-domains)
-
-Thanks also to everyone who has contributed to this project, by reporting a problem, testing a build, sharing an idea, or helping other users.
-
-## Disclaimer
-
-This app is an independent, unofficial client, made and maintained by its own developer. It is not a Mozilla product: Mozilla did not make it, does not own, sponsor, or endorse it, and has no part in its development or support. Questions and problems about the app belong in this repository, not with Mozilla.
-
-You sign in with your own Mozilla account. The account's terms, data limit, and availability are set by Mozilla. Your password and sign-in tokens stay on your device.
+GPL-3.0，见 LICENSE。

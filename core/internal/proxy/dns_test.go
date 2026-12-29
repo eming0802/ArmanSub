@@ -13,7 +13,6 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/routing"
 )
 
 func dnsQuery(t *testing.T, id uint16, host string, qtype dnsmessage.Type) []byte {
@@ -126,35 +125,3 @@ func TestAFailedDNSQueryGetsServfail(t *testing.T) {
 	}
 }
 
-// A routing rule that sends port 53 directly still does: only DNS that
-// would go to Mozilla is answered here.
-func TestDNSRoutedDirectlyStaysDirect(t *testing.T) {
-	t.Parallel()
-
-	routed := NewRoutedOpener(&recordingOpener{})
-	defer routed.Close()
-	var dialed []string
-	routed.dial = func(_ context.Context, _, address string) (net.Conn, error) {
-		dialed = append(dialed, address)
-		a, b := net.Pipe()
-		_ = b.Close()
-		return a, nil
-	}
-	routed.exchange = func(context.Context, []byte) ([]byte, error) {
-		t.Error("a direct DNS server was answered here")
-		return nil, errors.New("unexpected")
-	}
-	router, err := routing.New(routing.Config{Direct: []string{"10.0.0.0/8"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	routed.SetRouter(router)
-	conn, err := routed.OpenTunnel("10.1.2.3:53")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = conn.Close()
-	if len(dialed) != 1 || dialed[0] != "10.1.2.3:53" {
-		t.Fatalf("direct dials %v", dialed)
-	}
-}

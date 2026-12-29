@@ -18,15 +18,3 @@ func TestUpstreamTestReason(t *testing.T) {
 	}
 }
 
-// A WARP test's failure is said in a few words too.
-func TestWarpTestReason(t *testing.T) {
-	for in_, want := range map[string]string{
-		`Get "https://www.cloudflare.com/cdn-cgi/trace": socks connect tcp 127.0.0.1:10830->www.cloudflare.com:443: unknown error general SOCKS server failure`:            "WARP's tunnel did not carry the request",
-		`Get "https://www.cloudflare.com/cdn-cgi/trace": dial tcp 127.0.0.1:10830: connectex: No connection could be made because the target machine actively refused it.`: "the WARP engine is not running",
-		`Get "https://www.cloudflare.com/cdn-cgi/trace": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`:                                       "timed out",
-	} {
-		if got := warpTestReason(in_); got != want {
-			t.Errorf("%q: %q", in_, got)
-		}
-	}
-}

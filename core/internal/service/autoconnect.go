@@ -1,7 +1,6 @@
 package service
 
 import (
-	"runtime"
 	"time"
 
 	"github.com/armanlife/arman-vpn-client/core/internal/config"
@@ -50,7 +49,7 @@ func (d *Daemon) AutoConnect() {
 	// The TUN, which takes every app's traffic, waits like the system
 	// proxy.
 	holds := (cfg.SystemProxy.Mode == config.SystemProxySet && d.systemProxyApplies()) ||
-		(cfg.SystemProxy.Mode == config.SystemProxyTun && d.TunSupported)
+		false
 	d.mu.Lock()
 	d.endConnectLocked()
 	d.autoConnect = nil
@@ -69,7 +68,7 @@ func (d *Daemon) AutoConnect() {
 
 // systemProxyApplies reports whether this process sets the system proxy.
 func (d *Daemon) systemProxyApplies() bool {
-	return runtime.GOOS == "windows" || d.SystemProxySupported
+	return false
 }
 
 // autoConnecting reports whether the system proxy waits for auto-connect's

@@ -133,25 +133,12 @@ func TestADaemonSetOffSaysOffBeforeItRuns(t *testing.T) {
 	}
 }
 
-// A wake WARP failed (searching, or its tunnel lost) does not use up the
-// connect's retries: WARP keeps at it within the window. Two other failures
-// end the connect.
-func TestConnectKeepsGoingWhileWarpSearches(t *testing.T) {
-	d := newTestDaemon(t)
-	d.Connect()
-	d.mu.Lock()
-	attempt, engine := d.connectAttempt, d.engine
-	d.mu.Unlock()
-	for range 3 {
-		d.noteConnectFailure(engine, attempt, proxy.FailureWarp, false)
-	}
-	if !d.IsOn() {
-		t.Fatal("WARP's failures ended the connect")
-	}
-	for range connectWakeLimit {
-		d.noteConnectFailure(engine, attempt, proxy.FailureUnreachable, false)
-	}
-	if d.IsOn() {
-		t.Fatal("other failures did not end the connect")
-	}
+
+func runOffDaemon(t *testing.T, mode string) *Daemon {
+ t.Helper()
+ d, _ := runLazyDaemon(t)
+ if err := d.SetSystemProxy(mode); err != nil { t.Fatal(err) }
+ d.SetOn(false)
+ waitMessage(t, d, PhaseOff, "Proxy off")
+ return d
 }

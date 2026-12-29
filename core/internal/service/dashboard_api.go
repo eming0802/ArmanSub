@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,7 +18,6 @@ import (
 	"github.com/armanlife/arman-vpn-client/core/internal/netstate"
 	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
 	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
-	"github.com/armanlife/arman-vpn-client/core/internal/update"
 	"github.com/armanlife/arman-vpn-client/core/internal/version"
 )
 
@@ -167,9 +165,6 @@ type StatusView struct {
 	// core on Windows); Tun is then the TUN mode's state.
 	TunSupported bool       `json:"tun_supported,omitempty"`
 	Tun          *TunStatus `json:"tun,omitempty"`
-	// Update is the desktop app's update (update.go), when this copy
-	// updates itself.
-	Update *update.Status `json:"update,omitempty"`
 	// AutoConnecting: the app's auto-connect tests the connection, and the
 	// system proxy waits for a passed test (autoconnect.go).
 	AutoConnecting bool `json:"auto_connecting,omitempty"`
@@ -223,16 +218,11 @@ func (d *Daemon) StatusView() (StatusView, error) {
 	if code := strings.ToUpper(cfg.Proxy.Country); len(code) == 2 {
 		view.SelectionName = d.countryNameLocked(code)
 	}
-	view.SystemProxySupported = runtime.GOOS == "windows" || d.SystemProxySupported
-	view.SystemProxyByHost = d.SystemProxySupported
+	view.SystemProxySupported = false
+	view.SystemProxyByHost = false
 	view.SystemProxyTaken = d.systemProxyTaken.Load()
 	view.SystemProxyRetake = d.systemProxyRetakes.Load()
-	view.TunSupported = d.TunSupported
-	view.Tun = d.tunStatus(cfg)
-	if d.Updater != nil {
-		status := d.Updater.Status()
-		view.Update = &status
-	}
+	view.TunSupported = false
 	view.Notices = d.notices.Since(time.Now().Add(-noticeWindow))
 	engine := d.engine
 	if engine != nil {
@@ -479,11 +469,11 @@ type settingsView struct {
 // handleTunPrograms lists the running programs, for the TUN settings; only
 // the desktop app's core has the list (it shows what runs on the computer).
 func (s *dashboardServer) handleTunPrograms(w http.ResponseWriter, r *http.Request) {
-	if s.d.RunningPrograms == nil || !s.d.TunSupported {
+	if true {
 		writeError(w, http.StatusNotFound, "the programs that skip the VPN are not chosen here")
 		return
 	}
-	programs, err := s.d.RunningPrograms()
+	programs, err := []RunningProgram{}, error(nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -997,7 +987,7 @@ func (d *Daemon) SetSystemProxyTaken(t *SystemProxyTaken) {
 // the system proxy back from a program that replaced it. The TUN mode only
 // where the process runs it.
 func (d *Daemon) SetSystemProxy(mode string) error {
-	if mode == config.SystemProxyTun && !d.TunSupported {
+	if mode == config.SystemProxyTun {
 		return errors.New("the TUN mode is not available here")
 	}
 	d.endAutoConnect()

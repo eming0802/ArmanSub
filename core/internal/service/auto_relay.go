@@ -19,7 +19,6 @@ import (
 	"github.com/armanlife/arman-vpn-client/core/internal/controlplane"
 	"github.com/armanlife/arman-vpn-client/core/internal/guardian"
 	"github.com/armanlife/arman-vpn-client/core/internal/logx"
-	"github.com/armanlife/arman-vpn-client/core/internal/update"
 )
 
 const (
@@ -66,7 +65,7 @@ func newAutomaticRelays(n config.Network) *automaticRelays {
 	}
 	// The app and desktop updater already use this local release server in
 	// live tests. Read its manifest too, without publishing test relay URLs.
-	if server := strings.TrimRight(os.Getenv(update.ServerEnv), "/"); server != "" {
+	if server := strings.TrimRight(os.Getenv("ARMAN_VPN_UPDATE_SERVER"), "/"); server != "" {
 		a.manifestURLs = []string{server + "/updates.json"}
 	}
 	a.transport = a.workerTransport

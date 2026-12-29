@@ -95,12 +95,13 @@
         <button id="nav-close" class="btn icon nav-close" aria-label="Close the menu"><svg><use href="#i-close"/></svg></button>
       </div>
       <nav class="nav" role="tablist">
-        <button class="nav-item active" data-view="overview"><svg><use href="#i-overview"/></svg><span>Overview</span></button>
-        <button class="nav-item" data-view="locations"><svg><use href="#i-globe"/></svg><span>Servers</span></button>
-        <button class="nav-item" data-view="accounts"><svg><use href="#i-accounts"/></svg><span>Accounts</span><b class="nav-badge" id="nav-accounts-badge" hidden></b></button>
-        <button class="nav-item" data-view="logs"><svg><use href="#i-logs"/></svg><span>Logs</span></button>
-        <button class="nav-item" data-view="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
-        <button class="nav-item" data-view="help"><svg><use href="#i-help"/></svg><span>Help</span></button>
+        <button class="nav-item active" data-view="overview"><svg><use href="#i-overview"/></svg><span data-i18n="nav.overview">Overview</span></button>
+        <button class="nav-item" data-view="subscription"><svg><use href="#i-globe"/></svg><span data-i18n="nav.subscription">Subscription</span></button>
+        <button class="nav-item" data-view="locations"><svg><use href="#i-globe"/></svg><span data-i18n="nav.servers">Servers</span></button>
+        <button class="nav-item" data-view="accounts"><svg><use href="#i-accounts"/></svg><span data-i18n="nav.accounts">Accounts</span><b class="nav-badge" id="nav-accounts-badge" hidden></b></button>
+        <button class="nav-item" data-view="logs"><svg><use href="#i-logs"/></svg><span data-i18n="nav.logs">Logs</span></button>
+        <button class="nav-item" data-view="settings"><svg><use href="#i-settings"/></svg><span data-i18n="nav.settings">Settings</span></button>
+        <button class="nav-item" data-view="help"><svg><use href="#i-help"/></svg><span data-i18n="nav.help">Help</span></button>
       </nav>
       <div class="sidebar-foot">
         <div class="mini-status" id="mini-status">
@@ -124,6 +125,7 @@
         <div class="head-actions" id="head-actions">
           <span id="state-pill" class="pill">…</span>
           <span class="head-sep" aria-hidden="true"></span>
+          <button id="lang-toggle" class="btn icon" title="Language / 语言" aria-label="Language / 语言"><span id="lang-label">EN</span></button>
           <button id="theme-toggle" class="btn icon" title="Switch between dark and light" aria-label="Switch between dark and light"><svg><use href="#i-moon"/></svg></button>
           <button id="logout" class="btn icon" title="Sign out" aria-label="Sign out" hidden><svg><use href="#i-logout"/></svg></button>
         </div>
@@ -874,6 +876,14 @@
         </section>
 
         <!-- =========================================================== help -->
+        <section id="view-subscription" class="view" hidden>
+          <article class="card">
+            <div class="card-head"><h2 data-i18n="nav.subscription">Subscription</h2>
+            <button id="sub-create" class="btn primary"><span data-i18n="sub.group">New group</span></button></div>
+            <p class="muted" id="sub-regions"></p>
+            <div id="sub-groups"></div>
+          </article>
+        </section>
         <section id="view-help" class="view" hidden>
           <div class="help-grid">
             <article class="card help-card wide" id="help-connect">

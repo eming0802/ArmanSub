@@ -8,14 +8,37 @@ const GiB = 1024 ** 3;
 const LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3 };
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const PAGES = {
-  overview: ["Overview", ""],
-  locations: ["Servers", "Mozilla's exit locations"],
-  accounts: ["Accounts", "Firefox Accounts used in rotation"],
-  logs: ["Logs", "Live service log"],
-  settings: ["Settings", "Stored in config.json in the data folder"],
-  help: ["Help", "What this proxy can and cannot do"],
+const LANGS = {};
+let lang = "en";
+try { lang = localStorage.getItem("arman-lang") || (navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en"); } catch {}
+function t(key, vars = {}) {
+  const text = LANGS[lang]?.[key] ?? LANGS.en?.[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? `{${n}}`);
+}
+async function loadLangs() {
+  await Promise.all(["zh", "en"].map(async (code) => {
+    try { LANGS[code] = await (await fetch(`lang-${code}.json`)).json(); } catch { LANGS[code] = {}; }
+  }));
+}
+function applyLang() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  const label = $("#lang-label"); if (label) label.textContent = lang === "zh" ? "EN" : "中";
+  if (state.view) showView(state.view);
+}
+const PAGE_KEYS = {
+  overview: ["nav.overview", ""],
+  subscription: ["nav.subscription", "page.subscription_sub"],
+  locations: ["nav.servers", "page.servers_sub"],
+  accounts: ["nav.accounts", "page.accounts_sub"],
+  logs: ["nav.logs", "page.logs_sub"],
+  settings: ["nav.settings", "page.settings_sub"],
+  help: ["nav.help", "page.help_sub"],
 };
+const PAGES = new Proxy({}, { get: (_, name) => {
+  const keys = PAGE_KEYS[name]; if (!keys) return undefined;
+  return [t(keys[0]), keys[1] ? t(keys[1]) : ""];
+}, has: (_, name) => name in PAGE_KEYS });
 
 const state = {
   view: "overview",
@@ -369,6 +392,41 @@ $("#theme-toggle").addEventListener("click", () => {
   try { localStorage.setItem("fvpn-theme", next); } catch { /* storage unavailable */ }
 });
 
+$("#lang-toggle")?.addEventListener("click", () => {
+  lang = lang === "zh" ? "en" : "zh";
+  try { localStorage.setItem("arman-lang", lang); } catch {}
+  applyLang();
+});
+async function loadSubscriptions() {
+  const data = await api("GET", "/api/subscriptions");
+  $("#sub-regions").textContent = (data.regions || []).join(" · ");
+  const box = $("#sub-groups"); box.replaceChildren();
+  for (const g of data.groups || []) {
+    const row = el("div", { class: "banner-row" },
+      el("span", { text: `${g.name} (${(g.nodes || []).length})` }));
+    for (const fmt of data.formats || []) {
+      const btn = el("button", { class: "btn", text: fmt });
+      btn.addEventListener("click", async () => {
+        const url = `${location.origin}/app/sub/${g.id}?format=${fmt}`;
+        await navigator.clipboard.writeText(url); toast(url);
+      });
+      row.append(btn);
+    }
+    const toggle = el("button", { class: "btn", text: g.enabled ? t("common.off") : t("common.on") });
+    toggle.addEventListener("click", async () => {
+      await api("POST", `/api/subscriptions/${g.id}/enabled`, { enabled: !g.enabled });
+      loadSubscriptions().catch(reportError);
+    });
+    row.append(toggle);
+    box.append(row);
+  }
+}
+$("#sub-create")?.addEventListener("click", async () => {
+  const data = await api("GET", "/api/subscriptions");
+  await api("POST", "/api/subscriptions", { name: t("sub.all_groups"), enabled: true, regions: data.regions || [] });
+  loadSubscriptions().catch(reportError);
+});
+
 // ------------------------------------------------------------ navigation
 
 function showView(name) {
@@ -388,6 +446,7 @@ function showView(name) {
   if (name === "logs") renderLogs(true);
   syncConnections();
   if (name === "help") renderHelp();
+  if (name === "subscription") loadSubscriptions().catch(reportError);
 }
 
 // --------------------------------------------------------------- session
@@ -2156,7 +2215,7 @@ narrow.addEventListener("change", () => { if (!narrow.matches) setNavOpen(false)
 // the page header otherwise; moving them keeps their handlers.
 function placeHeadButtons() {
   const target = narrow.matches ? $("#bar-actions") : $("#head-actions");
-  target.append($("#theme-toggle"), $("#logout"));
+  target.append($("#lang-toggle"), $("#theme-toggle"), $("#logout"));
 }
 narrow.addEventListener("change", placeHeadButtons);
 placeHeadButtons();
@@ -2174,4 +2233,4 @@ window.addEventListener("hashchange", () => {
   if (PAGES[name]) showView(name);
 });
 if (PAGES[location.hash.slice(1)]) state.view = location.hash.slice(1);
-start();
+loadLangs().then(() => { applyLang(); start(); });

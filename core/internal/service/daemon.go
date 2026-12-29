@@ -20,13 +20,10 @@ import (
 	"github.com/armanlife/arman-vpn-client/core/internal/logx"
 	"github.com/armanlife/arman-vpn-client/core/internal/netstate"
 	"github.com/armanlife/arman-vpn-client/core/internal/proxy"
-	"github.com/armanlife/arman-vpn-client/core/internal/routing"
 	"github.com/armanlife/arman-vpn-client/core/internal/securefile"
 	"github.com/armanlife/arman-vpn-client/core/internal/serverlist"
 	"github.com/armanlife/arman-vpn-client/core/internal/sysinfo"
-	"github.com/armanlife/arman-vpn-client/core/internal/update"
 	"github.com/armanlife/arman-vpn-client/core/internal/version"
-	"github.com/armanlife/arman-vpn-client/core/internal/warp"
 )
 
 // engineStartRetry spaces attempts to start the proxy after an error that
@@ -111,24 +108,6 @@ type Daemon struct {
 	usage *usageRecorder
 	// edgeScan lets one spare-edge scan run at a time (edges.go).
 	edgeScan edgeScan
-	// operatorCache is the operator of the network (warp.go).
-	operatorCache operatorCache
-	// warpKey is the operator the WARP engine was started for (warp.go).
-	warpKey atomic.Pointer[string]
-	// warpRestart lets one restart of WARP on a new network run at a time.
-	warpRestart sync.Mutex
-	// pathWatch watches the way to Mozilla (warp_watch.go).
-	pathWatch pathWatch
-	// directWatch is set while the direct way is checked under WARP, and
-	// directAgain names the network it answered on (warp_watch.go).
-	directWatch atomic.Bool
-	directAgain atomic.Pointer[string]
-	// warpIdle counts the proxy's turns on and off, so the WARP kept after
-	// one off (idleWarp) is stopped only if no turn came since.
-	warpIdle atomic.Uint64
-	// warpProvision registers WARP's identity ahead of time
-	// (warp_provision.go).
-	warpProvision warpProvision
 	// sessionKey signs the dashboard's session cookies.
 	sessionKey []byte
 	// autoTesting is set while an automatic connection test runs.
@@ -136,7 +115,6 @@ type Daemon struct {
 	// tokenOnly makes the API answer only the local token or a signed-in
 	// browser (RequireLocalToken).
 	tokenOnly atomic.Bool
-	routing   routingState
 	// wakeHook replaces wake in tests.
 	wakeHook func(*proxyEngine) error
 	// devicesOnce registers the accounts' devices after the first
@@ -152,6 +130,8 @@ type Daemon struct {
 	// the persisted choice, which the switch updated.
 	failover *proxy.ServerFailover
 	signins  *signInRegistry
+	regionMgr *regionManager
+	regionOnce sync.Once
 	// signInProxy is the browser sign-in's proxy (signin_proxy.go).
 	signInProxy signInProxy
 	restart     chan struct{}
@@ -177,35 +157,6 @@ type Daemon struct {
 	// tray instead (folderRequests).
 	OpenFolder func(dir string) error
 
-	// SystemProxySupported: the process hosting this daemon sets the
-	// system proxy (the Linux desktop app; Windows always can).
-	SystemProxySupported bool
-	// TunSupported: the process hosting this daemon runs the TUN mode
-	// (system_proxy.mode "tun"; the desktop app's core on Windows).
-	TunSupported bool
-	// TunInstalled reports whether the TUN service is installed, for the
-	// status.
-	TunInstalled func() bool
-	// RunningPrograms lists the programs running on this computer, for
-	// the TUN settings' choice of programs that skip the VPN
-	// (GET /api/tun/programs); nil where there is none to make (only the
-	// desktop app's core on Windows and Linux lists them).
-	RunningPrograms func() ([]RunningProgram, error)
-	// Updater installs new versions of the desktop app (update.go); nil
-	// when this copy does not update itself (update.Supported).
-	Updater *update.Manager
-	// tun is the TUN mode's listener and state (tun.go).
-	tun struct {
-		mu             sync.Mutex
-		listener       net.Listener
-		status         *TunStatus
-		user, password string
-		// refusedUDP is the last program whose UDP the running TUN refused,
-		// and refusedUDPPath its executable.
-		refusedUDP, refusedUDPPath string
-		// upstreamProgram and upstreamLoop: NoteTunUpstream.
-		upstreamProgram, upstreamLoop string
-	}
 	// folderRequests counts requests to open the data folder; the tray
 	// opens it when the count in the status rises.
 	folderRequests atomic.Uint64
@@ -298,8 +249,7 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 		notices:      &proxy.Notices{},
 		conns:        &proxy.Connections{},
 		usage:        newUsageRecorder(paths.Usage),
-		routing:      routingState{wake: make(chan struct{}, 1)},
-		forceVerbose: forceVerbose,
+				forceVerbose: forceVerbose,
 		store:        store,
 		mgr:          mgr,
 		pool:         proxy.NewAccountPool(store, mgr),
@@ -317,10 +267,7 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 	// spare addresses of its own, in the background.
 	proxy.OnSpareEdgesNeeded(d.spareEdgesNeeded)
 	// A failure of WARP's, or of the network's, is not a server's.
-	d.failover.SetBlame(d.blameServer)
 	// The gateway WARP works with is kept for the operator (warp.go).
-	warp.SetOnReady(d.warpReady)
-	warp.SetSNIFetch(fetchWarpSNI)
 	return d, nil
 }
 
@@ -380,8 +327,7 @@ func (d *Daemon) Run() error {
 	} else {
 		logx.Warn("the dashboard is disabled in config.json (dashboard.enabled=false)")
 	}
-	d.applyRouting(d.config().Routing)
-	go d.runRoutingUpdates()
+	go d.runRegionSyncAndKeepalive()
 	go d.watchNetwork()
 	go d.recordUsage()
 	d.superviseEngine()
@@ -404,7 +350,6 @@ func (d *Daemon) Shutdown() {
 		logx.Warn("service shutdown timed out")
 	}
 	d.stopWarpProvision()
-	warp.Default.Stop()
 	// The phone's process hosts the next start too: with the engine gone,
 	// that one must not take WARP for carrying the connections (it then
 	// never started the engine, and sent them to its closed port).
@@ -572,7 +517,6 @@ func (d *Daemon) setOn(on bool) {
 	if changed {
 		logx.Info("proxy turned on=%t", on)
 		if on {
-			d.warpIdle.Add(1) // WARP kept since it was turned off is used again
 		} else {
 			d.wentOff()
 		}
@@ -654,14 +598,12 @@ func (d *Daemon) networkChange(up bool) {
 	d.mu.Unlock()
 	logx.Info("network changed connected=%t", up)
 	netstate.SetLabel("") // another network: its operator is asked again
-	d.forgetOperator()
 	if !up {
-		warp.NoteNetworkLost()
 	}
 	if d.isOff() {
 		// WARP kept while the proxy is off (idleWarp) belonged to the
 		// network that is gone.
-		d.endIdleWarp(d.warpIdle.Load(), "the network changed while the proxy is off")
+		d.endIdleWarp(0, "the network changed while the proxy is off")
 	}
 	if !up {
 		return
@@ -798,7 +740,6 @@ func (d *Daemon) reconnectOnNewNetwork(engine *proxyEngine, controller *proxy.Co
 			// session is made again as a new one is, through WARP when
 			// directly does not work.
 			logx.Warn("reconnecting to Mozilla directly on the new network failed %d times; connecting again, through WARP if directly does not work err=%s", failed, logx.Err(err))
-			d.changeWay(false)
 			return
 		}
 	}
@@ -1169,15 +1110,6 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
-	if next.Routing.Region != prev.Routing.Region {
-		next.Routing.Direct = routing.SwapRegionRules(prev.Routing.Region, next.Routing.Region, next.Routing.Direct)
-		// One of the offered list sets follows the region (its usual one);
-		// lists set by hand stay.
-		if _, offered := routing.SourceOf(next.Routing.GeoSiteURL, next.Routing.GeoIPURL); offered {
-			src := routing.RegionSource(next.Routing.Region)
-			next.Routing.GeoSiteURL, next.Routing.GeoIPURL = src.GeoSiteURL, src.GeoIPURL
-		}
-	}
 	if err := next.Validate(); err != nil {
 		return settingsChange{}, err
 	}

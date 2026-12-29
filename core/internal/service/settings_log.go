@@ -39,10 +39,10 @@ func settingsSummary(cfg config.Config) string {
 	switch {
 	case warpOnly(n):
 		warpMode = "only"
-	case !n.WarpEnabled:
-		warpMode = "off"
 	case n.UpstreamProxyInUse() != "":
 		warpMode = "off(upstream_proxy)"
+	case !n.WarpEnabled:
+		warpMode = "off"
 	case !warpWanted(n):
 		warpMode = "unavailable"
 	case warpAlways(n):

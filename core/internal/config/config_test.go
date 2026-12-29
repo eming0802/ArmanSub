@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/armanlife/arman-vpn-client/core/internal/routing"
 )
 
 func TestLoadCreatesDefaultConfig(t *testing.T) {
@@ -141,7 +139,6 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		"user without hash":      `{"dashboard":{"username":"admin"}}`,
 		"bad dashboard listen":   `{"dashboard":{"listen":"10820"}}`,
 		"bad dns server":         `{"dns":{"servers":["dns.google"]}}`,
-		"unknown region":         `{"routing":{"region":"xx"}}`,
 		"pac system proxy":       `{"system_proxy":{"mode":"pac"}}`,
 		"unchanged system proxy": `{"system_proxy":{"mode":"unchanged"}}`,
 		"empty system proxy":     `{"system_proxy":{"mode":""}}`,
@@ -310,60 +307,6 @@ func TestTunProgramsAreFileNames(t *testing.T) {
 	}
 }
 
-// Routing defaults to the Iran region with its preset rules in the Direct
-// list and the Chocolate4U lists; an explicit empty region means none.
-func TestRoutingRegionDefaultsAndValues(t *testing.T) {
-	cfg := Default()
-	if cfg.Routing.Enabled || cfg.Routing.Region != "ir" || strings.Join(cfg.Routing.Direct, " ") != "geosite:ir ext:iran.dat:ir geoip:ir geoip:private" {
-		t.Fatalf("routing defaults: %+v", cfg.Routing)
-	}
-	for _, u := range []string{cfg.Routing.GeoSiteURL, cfg.Routing.GeoIPURL} {
-		if !strings.Contains(u, "Chocolate4U/Iran-v2ray-rules") {
-			t.Errorf("default list %s", u)
-		}
-	}
-	for _, region := range []string{"ir", "cn", "ru", "af", "tr", "id", "br", ""} {
-		cfg.Routing.Region = region
-		if err := cfg.Validate(); err != nil {
-			t.Errorf("region %q: %v", region, err)
-		}
-	}
-	cfg.Routing.Region = "IR"
-	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "routing.region") {
-		t.Errorf("an unknown region must name the field: %v", err)
-	}
-
-	path := filepath.Join(t.TempDir(), FileName)
-	if err := os.WriteFile(path, []byte(`{"routing":{"enabled":true,"region":""}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loaded, _, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if loaded.Routing.Region != "" || !loaded.Routing.Enabled {
-		t.Fatalf("an explicit empty region is kept: %+v", loaded.Routing)
-	}
-	// No Direct list in the file: the region's presets, not Iran's.
-	if strings.Join(loaded.Routing.Direct, " ") != "geoip:private" {
-		t.Fatalf("direct of a file without one: %v", loaded.Routing.Direct)
-	}
-
-	// Version 1 added the presets by itself: they move into the list once,
-	// before the user's own rules.
-	if err := os.WriteFile(path, []byte(`{"version":1,"routing":{"enabled":true,"region":"tr","direct":["domain:my.example"]}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if loaded, _, err = Load(path); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(loaded.Routing.Direct, " ") != "domain:tr geoip:tr geoip:private domain:my.example" {
-		t.Fatalf("version 1 direct: %v", loaded.Routing.Direct)
-	}
-	if again, _, err := Load(path); err != nil || strings.Join(again.Routing.Direct, " ") != strings.Join(loaded.Routing.Direct, " ") {
-		t.Fatalf("the move happens once: %v %v", again.Routing.Direct, err)
-	}
-}
 
 func TestDefaultDataDirFollowsTheApp(t *testing.T) {
 	env := map[string]string{"LOCALAPPDATA": `C:\Users\u\AppData\Local`, "HOME": "/home/u"}
@@ -576,71 +519,8 @@ func TestIPVersionDefaultsToAuto(t *testing.T) {
 	}
 }
 
-// The WARP list of before the services keeps the user's own rules alone;
-// the services are all on in a file without them.
-func TestWarpRulesFromEarlierDefaults(t *testing.T) {
-	for _, c := range []struct {
-		name  string
-		saved string
-		want  []string
-	}{
-		{"earlier defaults", `["domain:t.me", "149.154.160.0/20"]`, []string{}},
-		{"none in the file", `null`, []string{}},
-		{"the user's own", `["domain:t.me", "domain:chat.example"]`, []string{"domain:chat.example"}},
-		{"emptied", `[]`, []string{}},
-	} {
-		path := filepath.Join(t.TempDir(), "config.json")
-		if err := os.WriteFile(path, []byte(`{"routing": {"warp": `+c.saved+`}}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		cfg, _, err := Load(path)
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		if !slices.Equal(cfg.Routing.Warp, c.want) {
-			t.Errorf("%s: %v", c.name, cfg.Routing.Warp)
-		}
-		if !slices.Equal(cfg.Routing.WarpServices, DefaultWarpServices) {
-			t.Errorf("%s: services %v", c.name, cfg.Routing.WarpServices)
-		}
-	}
-}
 
-// The WARP list is the services' rules, then the user's own; a service
-// the program does not know is refused.
-func TestWarpServices(t *testing.T) {
-	r := Routing{WarpServices: []string{"whatsapp", "telegram"}, Warp: []string{"domain:chat.example"}}
-	want := []string{"geosite:whatsapp", "geosite:telegram", "geoip:telegram", "domain:chat.example"}
-	if got := r.WarpRules(); !slices.Equal(got, want) {
-		t.Fatalf("%v", got)
-	}
-	if !slices.Equal(slices.Sorted(maps.Keys(WarpServiceRules)), slices.Sorted(slices.Values(DefaultWarpServices))) {
-		t.Fatalf("defaults %v", DefaultWarpServices)
-	}
-	for name, rules := range WarpServiceRules {
-		if err := routing.Validate(rules); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-	cfg := Default()
-	cfg.Routing.WarpServices = []string{"myspace"}
-	if err := cfg.Validate(); err == nil {
-		t.Fatal("an unknown service was taken")
-	}
-}
 
-// The Proxy list takes the same rules as the others, and only those.
-func TestProxyRules(t *testing.T) {
-	cfg := Default()
-	cfg.Routing.Proxy = []string{"domain:bank.example.ir", "geoip:ir", "192.0.2.0/24"}
-	if err := cfg.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	cfg.Routing.Proxy = []string{"not a rule"}
-	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "routing.proxy") {
-		t.Fatalf("a bad rule: %v", err)
-	}
-}
 
 // A reset puts the connection's settings back and keeps the user's own
 // choices; the typed relay and upstream proxy stay, turned off.
@@ -676,7 +556,7 @@ func TestResetConnection(t *testing.T) {
 		t.Fatalf("proxy: %+v", got.Proxy)
 	}
 	if got.Network.HelloSplit != def.Network.HelloSplit || !got.Network.SharedRelayEnabled ||
-		!got.Network.WarpEnabled || got.Network.WarpAlways || got.Network.Edge != "" ||
+		got.Network.WarpEnabled || got.Network.WarpAlways || got.Network.Edge != "" ||
 		got.Network.WarpSNI != "" || got.Network.WarpIP != "" || got.Network.WarpEndpoint != "" || got.Network.WarpWay != "" ||
 		got.Network.WarpScan != "" || got.Network.WarpMTU != 0 || got.Network.WarpFingerprint != "" {
 		t.Fatalf("network: %+v", got.Network)
@@ -692,30 +572,8 @@ func TestResetConnection(t *testing.T) {
 		got.Routing.Region != "ru" || !slices.Equal(got.Routing.Direct, []string{"domain:example.com"}) {
 		t.Fatalf("the user's choices: %+v %+v", got.Proxy, got.Routing)
 	}
-	if src := routing.RegionSource("ru"); got.Routing.GeoSiteURL != src.GeoSiteURL || got.Routing.GeoIPURL != src.GeoIPURL ||
-		got.Routing.UpdateInterval != def.Routing.UpdateInterval {
-		t.Fatalf("the lists: %+v", got.Routing)
-	}
 	if err := got.Validate(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// The ports Mozilla does not connect to go through WARP by default, in a
-// file without the setting too.
-func TestWarpOtherPortsDefault(t *testing.T) {
-	if !Default().Routing.WarpOtherPorts {
-		t.Fatal("off by default")
-	}
-	path := filepath.Join(t.TempDir(), "config.json")
-	if err := os.WriteFile(path, []byte(`{"routing":{"enabled":true}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !cfg.Routing.WarpOtherPorts {
-		t.Fatalf("%+v", cfg.Routing)
-	}
-}

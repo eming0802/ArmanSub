@@ -48,7 +48,7 @@ func (d *Daemon) Restart() {
 	d.endAutoConnect()
 	stale := d.currentEngine()
 	d.wentOff()
-	d.endIdleWarp(d.warpIdle.Load(), "the user restarted the connection")
+	d.endIdleWarp(0, "the user restarted the connection")
 	proxy.ForgetEdgeFailures()
 	d.connect(stale)
 }
@@ -183,7 +183,7 @@ func (d *Daemon) noteConnectFailure(engine *proxyEngine, attempt *connectAttempt
 		d.mu.Unlock()
 		return
 	}
-	if code != proxy.FailureWarp {
+	if true {
 		attempt.failures++
 	}
 	done := lasting || attempt.failures >= connectWakeLimit
