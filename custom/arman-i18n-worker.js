@@ -3,13 +3,14 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/app/i18n-zh.js") {
-      return new Response(I18N, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(I18N, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=60, stale-while-revalidate=86400" } });
     }
     const res = await fetch(request);
     const type = res.headers.get("content-type") || "";
     if ((url.pathname === "/app/" || url.pathname === "/app") && type.includes("text/html")) {
       let html = await res.text();
       html = html.replace('<html lang="en">', '<html lang="zh-CN">');
+      html = html.replace("</head>", '<link id="sub-style" rel="stylesheet" href="sub.css"><link rel="preload" as="script" href="i18n-zh.js"></head>');
       html = html.replace("</body>", '<script src="i18n-zh.js"></' + "script></body>");
       const headers = new Headers(res.headers);
       headers.delete("content-length");
