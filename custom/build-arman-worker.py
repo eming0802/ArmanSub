@@ -7,7 +7,7 @@ base = _re.sub(r'const I18N = ".*?";\n', lambda m: "const I18N = " + json.dumps(
 subjs = (H / "arman-sub.js").read_text()
 subcss = (H / "arman-sub.css").read_text()
 sec = json.loads((H / "arman-secrets.json").read_text())
-cfg = {"host": "YOUR_DOMAIN", "uuid": sec["uuid"], "path_secret": sec["path_secret"],
+cfg = {"host": "example.com", "uuid": sec["uuid"], "path_secret": sec["path_secret"],
        "token": sec["sub_token"]}
 extra = "\nconst SUB_JS = " + json.dumps(subjs) + ";\nconst SUB_CSS = " + json.dumps(subcss) + ";\nconst SUB_CFG = " + json.dumps(cfg, ensure_ascii=False) + ";\n" + r'''
 
@@ -58,14 +58,14 @@ async function getRegions(env) {
 }
 function subNodeLink(r) {
   const q = new URLSearchParams({encryption:"none",security:"tls",sni:SUB_CFG.host,type:"ws",host:SUB_CFG.host,path:"/ws/"+r.cc.toLowerCase()+"-"+SUB_CFG.path_secret});
-  return "vless://"+SUB_CFG.uuid+"@"+SUB_CFG.host+":443?"+q.toString()+"#"+encodeURIComponent(r.flag+" "+r.name+" Firefox");
+  return "vless://"+SUB_CFG.uuid+"@"+SUB_CFG.host+":443?"+q.toString()+"#"+encodeURIComponent(r.flag+" "+r.name);
 }
 function renderSub(regions, format, name) {
   const headers = {"cache-control":"no-store","profile-update-interval":"24",
     "content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(name)};
   if (format === "clash") {
     const proxies = regions.map(r=>[
-      '  - name: "'+r.flag+" "+r.name+' Firefox"',
+      '  - name: "'+r.flag+" "+r.name+'"',
       "    type: vless",
       "    server: "+SUB_CFG.host,
       "    port: 443",
@@ -78,12 +78,12 @@ function renderSub(regions, format, name) {
       "      headers:",
       "        Host: "+SUB_CFG.host
     ].join("\n")).join("\n");
-    const names = regions.map(r=>'      - "'+r.flag+" "+r.name+' Firefox"').join("\n");
+    const names = regions.map(r=>'      - "'+r.flag+" "+r.name+'"').join("\n");
     const yaml = "proxies:\n"+proxies+"\nproxy-groups:\n  - name: 节点选择\n    type: select\n    proxies:\n"+names+"\nrules:\n  - MATCH,节点选择\n";
     return new Response(yaml, {headers:{...headers,"content-type":"text/yaml; charset=utf-8"}});
   }
   if (format === "surge" || format === "loon" || format === "quanx") {
-    const nm = r => r.flag + " " + r.name + " Firefox";
+    const nm = r => r.flag + " " + r.name;
     const path = r => "/ws/" + r.cc.toLowerCase() + "-" + SUB_CFG.path_secret;
     let text;
     if (format === "surge") {
@@ -109,8 +109,8 @@ function renderSub(regions, format, name) {
     return new Response(text, {headers:{...headers,"content-type":"text/plain; charset=utf-8"}});
   }
   if (format === "singbox" || format === "singbox-new" || format === "singbox-old") {
-    const outbounds = regions.map(r=>({type:"vless",tag:r.flag+" "+r.name+" Firefox",server:SUB_CFG.host,server_port:443,uuid:SUB_CFG.uuid,tls:{enabled:true,server_name:SUB_CFG.host,utls:{enabled:true,fingerprint:"chrome"}},transport:{type:"ws",path:"/ws/"+r.cc.toLowerCase()+"-"+SUB_CFG.path_secret,headers:{Host:SUB_CFG.host}}}));
-    outbounds.push({type:"selector",tag:"节点选择",outbounds:regions.map(r=>r.flag+" "+r.name+" Firefox")});
+    const outbounds = regions.map(r=>({type:"vless",tag:r.flag+" "+r.name,server:SUB_CFG.host,server_port:443,uuid:SUB_CFG.uuid,tls:{enabled:true,server_name:SUB_CFG.host,utls:{enabled:true,fingerprint:"chrome"}},transport:{type:"ws",path:"/ws/"+r.cc.toLowerCase()+"-"+SUB_CFG.path_secret,headers:{Host:SUB_CFG.host}}}));
+    outbounds.push({type:"selector",tag:"节点选择",outbounds:regions.map(r=>r.flag+" "+r.name)});
     outbounds.push({type:"direct",tag:"direct"});
     const dns = format === "singbox-old"
       ? {servers:[{tag:"dns-remote",address:"https://1.1.1.1/dns-query",detour:"节点选择"}],final:"dns-remote"}
@@ -153,7 +153,7 @@ async function authed(request) {
   if (!cookie) return false;
   const hit = authCache.get(cookie);
   if (hit && hit.exp > Date.now()) return hit.ok;
-  const res = await fetch("https://YOUR_DOMAIN/api/session", {headers:{cookie,"user-agent":"Mozilla/5.0"}});
+  const res = await fetch("https://example.com/api/session", {headers:{cookie,"user-agent":"Mozilla/5.0"}});
   let ok = false;
   try { ok = !!(await res.json()).authenticated; } catch (e) {}
   if (authCache.size > 20) authCache.clear();
