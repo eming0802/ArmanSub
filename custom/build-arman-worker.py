@@ -7,20 +7,55 @@ base = _re.sub(r'const I18N = ".*?";\n', lambda m: "const I18N = " + json.dumps(
 subjs = (H / "arman-sub.js").read_text()
 subcss = (H / "arman-sub.css").read_text()
 sec = json.loads((H / "arman-secrets.json").read_text())
-regions = [
-    ("AR","阿根廷","🇦🇷"),("AU","澳大利亚","🇦🇺"),("AT","奥地利","🇦🇹"),("BE","比利时","🇧🇪"),
-    ("BR","巴西","🇧🇷"),("BG","保加利亚","🇧🇬"),("CA","加拿大","🇨🇦"),("CL","智利","🇨🇱"),
-    ("CO","哥伦比亚","🇨🇴"),("DK","丹麦","🇩🇰"),("FI","芬兰","🇫🇮"),("FR","法国","🇫🇷"),
-    ("DE","德国","🇩🇪"),("GH","加纳","🇬🇭"),("IE","爱尔兰","🇮🇪"),("IT","意大利","🇮🇹"),
-    ("JP","日本","🇯🇵"),("KR","韩国","🇰🇷"),("MX","墨西哥","🇲🇽"),("NL","荷兰","🇳🇱"),
-    ("NZ","新西兰","🇳🇿"),("NO","挪威","🇳🇴"),("PE","秘鲁","🇵🇪"),("PH","菲律宾","🇵🇭"),
-    ("PT","葡萄牙","🇵🇹"),("SG","新加坡","🇸🇬"),("ZA","南非","🇿🇦"),("ES","西班牙","🇪🇸"),
-    ("SE","瑞典","🇸🇪"),("TH","泰国","🇹🇭"),("GB","英国","🇬🇧"),("US","美国","🇺🇸"),
-]
 cfg = {"host": "YOUR_DOMAIN", "uuid": sec["uuid"], "path_secret": sec["path_secret"],
-       "token": sec["sub_token"],
-       "regions": [{"cc": c, "name": n, "flag": f} for c, n, f in regions]}
+       "token": sec["sub_token"]}
 extra = "\nconst SUB_JS = " + json.dumps(subjs) + ";\nconst SUB_CSS = " + json.dumps(subcss) + ";\nconst SUB_CFG = " + json.dumps(cfg, ensure_ascii=False) + ";\n" + r'''
+
+let regionsCache = null;
+function flagOf(cc) {
+  return String.fromCodePoint(...[...cc].map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+}
+const zhNames = new Intl.DisplayNames(["zh-Hans"], {type: "region"});
+function mapRegions(list) {
+  const out = [], seen = new Set();
+  for (const r of list || []) {
+    const cc = String(r.cc || r.code || "").toUpperCase();
+    if (cc === "REC" || r.recommended || !/^[A-Z]{2}$/.test(cc) || seen.has(cc)) continue;
+    seen.add(cc);
+    let zh = cc;
+    try { zh = zhNames.of(cc) || cc; } catch (e) {}
+    out.push({cc, name: zh, name_en: r.name_en || r.name || cc, flag: flagOf(cc), city: r.city || ""});
+  }
+  return out;
+}
+async function getRegions(env) {
+  if (regionsCache && regionsCache.exp > Date.now()) return regionsCache.list;
+  try {
+    const res = await fetch("https://" + SUB_CFG.host + "/app/regions.json",
+      {headers: {"user-agent": "Mozilla/5.0"}, cf: {cacheTtl: 0}});
+    if (res.ok) {
+      const list = mapRegions(await res.json());
+      if (list.length >= 8) {
+        regionsCache = {list, exp: Date.now() + 300000};
+        try {
+          await env.SUB_DB.prepare("CREATE TABLE IF NOT EXISTS regions_cache (k TEXT PRIMARY KEY, v TEXT)").run();
+          await env.SUB_DB.prepare("INSERT INTO regions_cache (k,v) VALUES ('regions',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v")
+            .bind(JSON.stringify(list)).run();
+        } catch (e) {}
+        return list;
+      }
+    }
+  } catch (e) {}
+  // origin unreachable: last good list from D1 (not hardcoded)
+  try {
+    const row = await env.SUB_DB.prepare("SELECT v FROM regions_cache WHERE k='regions'").first();
+    if (row && row.v) {
+      const list = JSON.parse(row.v);
+      if (list.length) { regionsCache = {list, exp: Date.now() + 60000}; return list; }
+    }
+  } catch (e) {}
+  return regionsCache ? regionsCache.list : [];
+}
 function subNodeLink(r) {
   const q = new URLSearchParams({encryption:"none",security:"tls",sni:SUB_CFG.host,type:"ws",host:SUB_CFG.host,path:"/ws/"+r.cc.toLowerCase()+"-"+SUB_CFG.path_secret});
   return "vless://"+SUB_CFG.uuid+"@"+SUB_CFG.host+":443?"+q.toString()+"#"+encodeURIComponent(r.flag+" "+r.name+" Firefox");
@@ -125,10 +160,10 @@ async function authed(request) {
   authCache.set(cookie, {ok, exp: Date.now() + 30000});
   return ok;
 }
-function validRegions(list) {
+function validRegions(list, all) {
   if (!Array.isArray(list)) return null;
   const want = new Set(list.map(s=>String(s).toUpperCase()));
-  const regions = SUB_CFG.regions.filter(r=>want.has(r.cc));
+  const regions = all.filter(r=>want.has(r.cc));
   return regions.length ? regions.map(r=>r.cc) : null;
 }
 function randomId() {
@@ -146,7 +181,7 @@ async function groupsApi(request, env) {
   if (request.method === "POST") {
     const name = String(body.name || "").trim();
     const id = String(body.id || "").trim() || randomId();
-    const regions = validRegions(body.regions);
+    const regions = validRegions(body.regions, await getRegions(env));
     if (!name) return jsonRes({error:"请填写订阅组名称"}, 400);
     if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) return jsonRes({error:"ID 限字母、数字、-、_，最多 32 位"}, 400);
     if (!regions) return jsonRes({error:"至少选择一个地区节点"}, 400);
@@ -170,7 +205,7 @@ async function groupsApi(request, env) {
     }
     const name = String(body.name || "").trim();
     const id = String(body.id || "").trim() || randomId();
-    const regions = validRegions(body.regions);
+    const regions = validRegions(body.regions, await getRegions(env));
     if (!name) return jsonRes({error:"请填写订阅组名称"}, 400);
     if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) return jsonRes({error:"ID 限字母、数字、-、_，最多 32 位"}, 400);
     if (!regions) return jsonRes({error:"至少选择一个地区节点"}, 400);
@@ -194,12 +229,14 @@ async function groupsApi(request, env) {
 }
 async function subResponse(url, request, env, ctx) {
   const id = decodeURIComponent(url.pathname.split("/")[3] || "");
+  const allRegions = await getRegions(env);
+  if (!allRegions.length) return new Response("regions unavailable", {status:502});
   if (id === SUB_CFG.token) {
-    let regions = SUB_CFG.regions;
+    let regions = allRegions;
     const rp = (url.searchParams.get("regions") || "all").toUpperCase();
     if (rp !== "ALL") {
       const want = rp.split(",").map(s=>s.trim()).filter(Boolean);
-      regions = SUB_CFG.regions.filter(r=>want.includes(r.cc));
+      regions = allRegions.filter(r=>want.includes(r.cc));
       if (!regions.length) return new Response("no regions", {status:400});
     }
     return renderSub(regions, pickFormat(url, request), url.searchParams.get("name") || "Arman Firefox");
@@ -208,15 +245,17 @@ async function subResponse(url, request, env, ctx) {
   if (!g) return new Response("not found", {status:404});
   if (g.enabled === 0) return new Response("disabled", {status:403});
   const want = new Set(JSON.parse(g.regions||"[]"));
-  const regions = SUB_CFG.regions.filter(r=>want.has(r.cc));
+  const regions = allRegions.filter(r=>want.has(r.cc));
   if (!regions.length) return new Response("no regions", {status:400});
   const save = env.SUB_DB.prepare("UPDATE groups SET count=count+1 WHERE id=?").bind(id).run().catch(()=>{});
   if (ctx && ctx.waitUntil) ctx.waitUntil(save);
   return renderSub(regions, pickFormat(url, request), g.name);
 }
-async function subData(request) {
+async function subData(request, env) {
   if (!(await authed(request))) return new Response("unauthorized", {status:401});
-  return new Response(JSON.stringify(SUB_CFG), {headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+  const regions = await getRegions(env);
+  return new Response(JSON.stringify({...SUB_CFG, regions}),
+    {headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 }
 '''
 worker = base.replace("\nexport default {", extra + "\nexport default {", 1)
@@ -231,7 +270,7 @@ new = old + '''
     if (url.pathname === "/app/sub.css") {
       return new Response(SUB_CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" } });
     }
-    if (url.pathname === "/app/sub-data.json") return subData(request);
+    if (url.pathname === "/app/sub-data.json") return subData(request, env);
     if (url.pathname === "/app/sub-groups.json") return groupsApi(request, env);
     if (url.pathname.startsWith("/app/sub/")) return subResponse(url, request, env, ctx);'''
 assert old in worker
@@ -239,4 +278,4 @@ worker = worker.replace(old, new, 1)
 worker = worker.replace("'<script src=\"i18n-zh.js\"></' + \"script></body>\"",
                         "'<script src=\"i18n-zh.js\"></' + 'script><script src=\"sub.js\"></' + \"script></body>\"")
 (H / "arman-worker.js").write_text(worker)
-print(len(worker), len(regions))
+print(len(worker))

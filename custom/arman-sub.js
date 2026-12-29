@@ -70,6 +70,11 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
   function regionOf(cc) {
     return DATA.regions.filter(function (r) { return r.cc === cc; })[0];
   }
+  function regionName(r) {
+    var lang = "zh";
+    try { lang = localStorage.getItem("arman-lang") === "en" ? "en" : "zh"; } catch (e) {}
+    return lang === "en" ? (r.name_en || r.name) : r.name;
+  }
   function groupUrl(g) {
     return location.origin + "/app/sub/" + encodeURIComponent(g.id);
   }
@@ -251,8 +256,8 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         checks[r.cc] = input;
         input.addEventListener("change", function () { selected[r.cc] = input.checked; });
         var label = el("label", { class: "check", title: r.name }, input,
-          el("span", { text: r.flag + " " + r.name }));
-        label.dataset.search = (r.cc + " " + r.name).toLowerCase();
+          el("span", { text: r.flag + " " + regionName(r) }));
+        label.dataset.search = (r.cc + " " + r.name + " " + (r.name_en || "")).toLowerCase();
         grid.append(label);
       });
       regionSearch.addEventListener("input", function () {
@@ -361,7 +366,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
         var btn = el("button", { class: "btn sm", type: "button", text: "复制节点" });
         btn.addEventListener("click", function () { copyText(nodeLink(r), btn); });
         return el("div", { class: "sub-link-row" },
-          el("span", { class: "sub-link-name", text: r.flag + " " + r.name }),
+          el("span", { class: "sub-link-name", text: r.flag + " " + regionName(r) }),
           el("span", { class: "chip", text: r.cc }), btn);
       }).filter(Boolean);
       var linkInput = el("input", { type: "text", readonly: true, value: groupUrl(g), class: "mono" });
