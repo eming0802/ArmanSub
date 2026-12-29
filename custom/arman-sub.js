@@ -84,7 +84,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
       type: "ws", host: DATA.host, path: "/ws/" + r.cc.toLowerCase() + "-" + DATA.path_secret
     });
     return "vless://" + DATA.uuid + "@" + DATA.host + ":443?" + q.toString() +
-      "#" + encodeURIComponent(r.flag + " " + r.name + " Firefox");
+      "#" + encodeURIComponent(r.flag + " " + r.name);
   }
 
   function injectStyle() {
