@@ -17,8 +17,7 @@
 .sub-divider.tight{margin:.2rem 0}
 .sub-tabs{display:flex;gap:1.4rem;border-bottom:1px solid var(--border);justify-content:flex-start}
 .sub-tab{padding:.55rem .1rem;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-1px}
-.sub-region-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
-@media (min-width:761px){.sub-region-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.sub-region-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:.5rem}
 .sub-region-grid label.check{justify-content:flex-start;padding:.42rem .5rem;border-radius:10px;white-space:nowrap;overflow:hidden;font-size:.84rem;box-sizing:border-box;min-width:0}
 @media (max-width:480px){
 .sub-dialog[class]{width:calc(100vw - 16px)}
@@ -79,3 +78,82 @@ button.btn.sm.sub-fmt-copy{color:var(--accent)!important;background:var(--accent
 #view-overview .card-head h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view-overview .hero-actions .btn{white-space:nowrap}
 #view-overview .chips{min-height:26px}
+
+/* Hero card zh/en equal height: reserve the English (longer) line counts
+   for eyebrow/message, lay chips out in a fixed 2-column grid (row count
+   depends only on chip count, identical in both languages), and put the
+   three action buttons in a fixed 3-column row so they never wrap in
+   English only. Previous fix only covered KPI cards, not the hero. */
+#view-overview .hero{align-items:stretch}
+#view-overview .hero-status{flex:1;min-width:0}
+#view-overview .hero-text{flex:1;min-width:0}
+#view-overview #hero-eyebrow{line-height:1.35;min-height:2.7em}
+#view-overview #hero-message{line-height:1.55;min-height:3.1em;margin:.2rem 0 0}
+#view-overview #hero-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+#view-overview #hero-chips .chip{justify-content:center;min-width:0}
+#view-overview .hero-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start}
+#view-overview .hero-actions .btn{min-width:0;padding:0 .5rem;white-space:nowrap;overflow:hidden}
+#view-overview .hero-actions .btn span{overflow:hidden;text-overflow:ellipsis}
+#view-overview .kpi-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:860px){
+#view-overview .hero{flex-direction:column;gap:1rem;padding:1.15rem 1rem}
+#view-overview .hero-status{gap:.8rem;align-items:flex-start}
+#view-overview .pulse{width:40px;height:40px;margin-top:.2rem}
+#view-overview #hero-message{min-height:7.75em;font-size:.92rem}
+#view-overview .hero-actions{width:100%}
+#view-overview .hero-actions .btn{font-size:.86rem;gap:.3rem}
+#view-overview .hero-actions .btn svg{width:15px;height:15px;flex:none}
+}
+@media (max-width:380px){
+#view-overview #hero-message{min-height:10.85em}
+}
+
+/* All card pages zh/en equal height (desktop + mobile): headings, labels
+   and buttons stay on one line; descriptive text reserves the longer
+   English line count; grids stretch cards in a row to the same height.
+   JS height-lock in i18n script covers remaining dynamic cards. */
+.card{box-sizing:border-box}
+.grid-2,.help-grid,.kpis{align-items:stretch}
+.grid-2>.card,.help-grid>.card,.kpis>.card{height:100%}
+.card-head{min-height:1.5rem;align-items:center}
+.card-head h3,.help-card h3,.mode-card h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;min-height:1.35em}
+.card-head .link{white-space:nowrap;flex:none}
+.btn,.seg,.chip{white-space:nowrap}
+.btn span{overflow:hidden;text-overflow:ellipsis}
+.eyebrow{line-height:1.35;min-height:1.35em}
+.page-head h1,.page-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:1.25em}
+.toolbar-row{min-height:36px}
+.mode-card .eyebrow{min-height:2.7em}
+.mode-card p.muted{line-height:1.5;min-height:3em}
+.facts dt{white-space:nowrap;line-height:1.45}
+.facts dd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.45}
+.account-meta{min-height:26px;align-content:flex-start}
+.account-actions .btn{flex:none}
+.table th,.table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:44px;box-sizing:border-box}
+.set-intro{line-height:1.5;min-height:3em}
+.set-text>label,.set-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;min-height:1.4em}
+.set-text small{line-height:1.45;min-height:2.9em}
+.set-text small.points{min-height:0}
+.help-card p{line-height:1.55;min-height:6.2em}
+.help-card li{line-height:1.55;min-height:3.1em}
+.help-field>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;min-height:1.4em}
+.test-result p.muted{line-height:1.5;min-height:3em}
+@media (min-width:861px){
+.mode-card .eyebrow{min-height:1.35em}
+.help-card p{min-height:4.65em}
+}
+@media (max-width:860px){
+.set-text small{min-height:5.8em}
+.set-intro{min-height:4.5em}
+.help-card p{min-height:9.3em}
+.help-card li{min-height:4.65em}
+.mode-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.mode-actions .btn{min-width:0;padding:0 .4rem;overflow:hidden}
+.toolbar-row .hero-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+.toolbar-row .hero-actions .btn{min-width:0;padding:0 .4rem;overflow:hidden}
+.account-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.account-actions .btn{min-width:0;padding:0 .3rem;overflow:hidden}
+}
+#accounts-hint{line-height:1.5;min-height:4.5em;flex:1;min-width:0}
+@media (min-width:861px){#accounts-hint{min-height:3em}}
