@@ -63,3 +63,19 @@ article.card.sub-group-card{padding:.8rem 1rem}
 .sub-fmt-name{flex:1;font-weight:550;min-width:0}
 button.btn.sm.sub-fmt-copy{color:var(--accent)!important;background:var(--accent-soft);border:0;border-radius:9px;height:30px;padding:0 .8rem;flex:0 0 auto}
 #lang-toggle .lang-toggle-label{font-size:.82rem;font-weight:600;line-height:1}
+
+/* Overview cards: equal height in zh/en. English labels/subs are longer
+   and used to wrap to extra lines, making KPI cards uneven and shifting
+   height on language switch. Fix label/sub to one line and give every
+   KPI card the same min-height (account card gauge body is tallest). */
+#view-overview .kpis{align-items:stretch}
+#view-overview .kpi{height:100%;min-height:7.6rem}
+#view-overview .kpi-label{line-height:1.35;min-height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view-overview .kpi-value{line-height:1.2;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view-overview .kpi-sub{line-height:1.35;min-height:1.35em}
+#view-overview .kpi-body{min-height:54px}
+#view-overview .grid-2{align-items:stretch}
+#view-overview .grid-2>.card{height:100%}
+#view-overview .card-head h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view-overview .hero-actions .btn{white-space:nowrap}
+#view-overview .chips{min-height:26px}
