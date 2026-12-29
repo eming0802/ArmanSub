@@ -62,3 +62,4 @@ article.card.sub-group-card{padding:.8rem 1rem}
 .sub-fmt-icon svg{width:21px;height:21px}
 .sub-fmt-name{flex:1;font-weight:550;min-width:0}
 button.btn.sm.sub-fmt-copy{color:var(--accent)!important;background:var(--accent-soft);border:0;border-radius:9px;height:30px;padding:0 .8rem;flex:0 0 auto}
+#lang-toggle .lang-toggle-label{font-size:.82rem;font-weight:600;line-height:1}
