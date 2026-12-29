@@ -89,7 +89,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
 
   function injectStyle() {
     if (document.getElementById("sub-style")) return;
-    var link = el("link", { id: "sub-style", rel: "stylesheet", href: "sub.css" });
+    var link = el("link", { id: "sub-style", rel: "stylesheet", href: "/app/sub.css" });
     document.head.append(link);
   }
 
@@ -418,6 +418,7 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
       document.body.classList.remove("no-scroll");
       loadGroups();
     }
+    window.addEventListener("arman-lang-change", function () { renderList(); });
     navBtn.addEventListener("click", showSub);
     window.addEventListener("hashchange", function () {
       if (location.hash === "#subscription") showSub();
