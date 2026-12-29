@@ -261,14 +261,14 @@ async function subData(request, env) {
 worker = base.replace("\nexport default {", extra + "\nexport default {", 1)
 worker = worker.replace("async fetch(request) {", "async fetch(request, env, ctx) {", 1)
 old = '''    if (url.pathname === "/app/i18n-zh.js") {
-      return new Response(I18N, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(I18N, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=60, stale-while-revalidate=86400" } });
     }'''
 new = old + '''
     if (url.pathname === "/app/sub.js") {
-      return new Response(SUB_JS, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(SUB_JS, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=60, stale-while-revalidate=86400" } });
     }
     if (url.pathname === "/app/sub.css") {
-      return new Response(SUB_CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(SUB_CSS, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=60, stale-while-revalidate=86400" } });
     }
     if (url.pathname === "/app/sub-data.json") return subData(request, env);
     if (url.pathname === "/app/sub-groups.json") return groupsApi(request, env);
