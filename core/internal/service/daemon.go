@@ -128,9 +128,9 @@ type Daemon struct {
 	// one keeps failing. It outlives engines, so a server that failed stays
 	// avoided across wakes and settings changes; a new process starts from
 	// the persisted choice, which the switch updated.
-	failover *proxy.ServerFailover
-	signins  *signInRegistry
-	regionMgr *regionManager
+	failover   *proxy.ServerFailover
+	signins    *signInRegistry
+	regionMgr  *regionManager
 	regionOnce sync.Once
 	// signInProxy is the browser sign-in's proxy (signin_proxy.go).
 	signInProxy signInProxy
@@ -254,7 +254,7 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 		notices:      &proxy.Notices{},
 		conns:        &proxy.Connections{},
 		usage:        newUsageRecorder(paths.Usage),
-				forceVerbose: forceVerbose,
+		forceVerbose: forceVerbose,
 		store:        store,
 		mgr:          mgr,
 		pool:         proxy.NewAccountPool(store, mgr),
@@ -871,14 +871,17 @@ func (d *Daemon) accountsChanged() error {
 	if err != nil {
 		return err
 	}
-	d.mu.Lock()
-	enabled, changed := ReconcileAccountOrder(&d.cfg, list)
-	cfg := d.cfg
-	d.mu.Unlock()
-	if changed {
-		if err := config.Save(d.paths.Config, cfg); err != nil {
-			return fmt.Errorf("saving account order: %w", err)
-		}
+	// Persist through the unified settings path (custom): same lock,
+	// normalization and revision bump as a dashboard save, so an
+	// account change can neither race a settings save nor be silently
+	// overwritten by a stale dashboard snapshot.
+	var enabled []string
+	if err := d.mutateAccountSettings(func(cfg *config.Config) bool {
+		var changed bool
+		enabled, changed = ReconcileAccountOrder(cfg, list)
+		return changed
+	}); err != nil {
+		return fmt.Errorf("saving account order: %w", err)
 	}
 	if err := d.mgr.Reload(enabled); err != nil {
 		return err
@@ -972,13 +975,11 @@ func (d *Daemon) removeAccount(id string) error {
 // setAccountOrder replaces the priority order; ids must name exactly the
 // stored accounts.
 func (d *Daemon) setAccountOrder(ids []string) error {
-	d.mu.Lock()
-	current := make(map[string]config.AccountRef, len(d.cfg.Accounts.Order))
-	for _, ref := range d.cfg.Accounts.Order {
+	current := make(map[string]config.AccountRef)
+	for _, ref := range d.config().Accounts.Order {
 		current[ref.ID] = ref
 	}
 	if len(ids) != len(current) {
-		d.mu.Unlock()
 		return errors.New("the order must list every account exactly once")
 	}
 	order := make([]config.AccountRef, 0, len(ids))
@@ -986,33 +987,36 @@ func (d *Daemon) setAccountOrder(ids []string) error {
 	for _, id := range ids {
 		ref, ok := current[id]
 		if !ok || seen[id] {
-			d.mu.Unlock()
 			return errors.New("the order must list every account exactly once")
 		}
 		seen[id] = true
 		order = append(order, ref)
 	}
-	d.cfg.Accounts.Order = order
-	d.mu.Unlock()
+	if err := d.mutateAccountSettings(func(cfg *config.Config) bool {
+		cfg.Accounts.Order = order
+		return true
+	}); err != nil {
+		return err
+	}
 	return d.accountsChanged()
 }
 
 // setAccountEnabled takes an account in or out of rotation.
 func (d *Daemon) setAccountEnabled(id string, enabled bool) error {
-	d.mu.Lock()
 	found := false
-	for i := range d.cfg.Accounts.Order {
-		if d.cfg.Accounts.Order[i].ID == id {
-			d.cfg.Accounts.Order[i].Enabled = enabled
-			found = true
+	if err := d.mutateAccountSettings(func(cfg *config.Config) bool {
+		for i := range cfg.Accounts.Order {
+			if cfg.Accounts.Order[i].ID == id {
+				cfg.Accounts.Order[i].Enabled = enabled
+				found = true
+			}
 		}
+		return found
+	}); err != nil {
+		return err
 	}
-	d.mu.Unlock()
 	if !found {
 		return fmt.Errorf("unknown account %s", id)
-	}
-	if err := d.saveConfig(); err != nil {
-		return err
 	}
 	return d.accountsChanged()
 }
@@ -1072,10 +1076,6 @@ func (d *Daemon) refreshAccountUsage(id string, manual bool) error {
 	return d.store.SaveUsage(id, reading)
 }
 
-func (d *Daemon) saveConfig() error {
-	return config.Save(d.paths.Config, d.config())
-}
-
 // settingsChange describes what an accepted settings update requires.
 type settingsChange struct {
 	restartEngine    bool
@@ -1113,7 +1113,49 @@ func (d *Daemon) mutateSettings(fn func(*config.Config), newPassword *string) (s
 	defer d.settingsMu.Unlock()
 	next := d.config()
 	fn(&next)
-	return d.updateSettingsLocked(next, newPassword, nil)
+	return d.updateSettingsLocked(next, newPassword, nil, true)
+}
+
+// mutateAccountSettings is mutateSettings for the account order: fn
+// edits the current config inside the settings lock and reports
+// whether anything changed; only then is it saved, through the same
+// normalization and revision bump as every other settings write
+// (custom). Unlike a dashboard save it may change Accounts.Order.
+func (d *Daemon) mutateAccountSettings(fn func(*config.Config) bool) error {
+	d.settingsMu.Lock()
+	defer d.settingsMu.Unlock()
+	next := d.config()
+	if !fn(&next) {
+		return nil
+	}
+	_, err := d.updateSettingsLocked(next, nil, nil, false)
+	return err
+}
+
+// claimSettingsRevision atomically claims the next settings revision
+// with a compare-and-swap (custom): with expected set, the claim only
+// succeeds from exactly that revision, so a stale snapshot can never
+// slip through even if a caller bypasses settingsMu. The caller holds
+// settingsMu and rolls the claim back if the save then fails.
+func (d *Daemon) claimSettingsRevision(expected *uint64) (prev, next uint64, err error) {
+	for {
+		cur := d.settingsRev.Load()
+		if expected != nil && *expected != cur {
+			return 0, 0, errSettingsConflict
+		}
+		if cur == ^uint64(0) {
+			return 0, 0, errors.New("settings revision exhausted")
+		}
+		if d.settingsRev.CompareAndSwap(cur, cur+1) {
+			return cur, cur + 1, nil
+		}
+	}
+}
+
+// rollbackSettingsRevision undoes a claim whose save failed, unless a
+// newer claim has already superseded it.
+func (d *Daemon) rollbackSettingsRevision(prev, next uint64) {
+	d.settingsRev.CompareAndSwap(next, prev)
 }
 
 // updateSettingsRev is updateSettings with optimistic concurrency: when
@@ -1122,20 +1164,34 @@ func (d *Daemon) mutateSettings(fn func(*config.Config), newPassword *string) (s
 func (d *Daemon) updateSettingsRev(next config.Config, newPassword *string, expected *uint64) (settingsChange, error) {
 	d.settingsMu.Lock()
 	defer d.settingsMu.Unlock()
-	return d.updateSettingsLocked(next, newPassword, expected)
+	return d.updateSettingsLocked(next, newPassword, expected, true)
 }
 
 // updateSettingsLocked runs with settingsMu held for the whole save:
-// validation, file write, in-memory swap and live application.
-func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, expected *uint64) (settingsChange, error) {
-	if expected != nil && *expected != d.settingsRev.Load() {
-		return settingsChange{}, errSettingsConflict
+// revision claim (CAS), validation, file write, in-memory swap and
+// live application. A failed save rolls the claim back, so the
+// revision only ever moves on an accepted save. preserveOrder keeps
+// the account order from prev (dashboard saves); account writes pass
+// false so their new order is what gets saved.
+func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, expected *uint64, preserveOrder bool) (settingsChange, error) {
+	prevRev, claimedRev, err := d.claimSettingsRevision(expected)
+	if err != nil {
+		return settingsChange{}, err
 	}
+	change, err := d.applySettingsLocked(next, newPassword, claimedRev, preserveOrder)
+	if err != nil {
+		d.rollbackSettingsRevision(prevRev, claimedRev)
+		return settingsChange{}, err
+	}
+	return change, nil
+}
+
+func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, claimedRev uint64, preserveOrder bool) (settingsChange, error) {
 	prev := d.config()
 
-	next.Version = config.CurrentVersion
-	next.Proxy.AllowLocked = false // ignored; see config.Proxy
-	next.Accounts.Order = prev.Accounts.Order
+	if preserveOrder {
+		next.Accounts.Order = prev.Accounts.Order
+	}
 	next.Dashboard.Enabled = prev.Dashboard.Enabled
 	next.Dashboard.Username = strings.TrimSpace(next.Dashboard.Username)
 	if len(next.Dashboard.Username) > 64 || strings.ContainsAny(next.Dashboard.Username, ": \t") {
@@ -1175,18 +1231,10 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 	if !d.privateDashboard && dashboardExposedWithoutLogin(next) {
 		return settingsChange{}, errors.New("set a dashboard username and password before opening the dashboard to other devices")
 	}
-	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
-	// Upstream proxy removed (custom): fields stay for compatibility,
-	// always saved disabled with no credentials.
-	next.Network.UpstreamProxyEnabled = false
-	next.Network.UpstreamProxyUsername = ""
-	next.Network.UpstreamProxyPassword = ""
-	// Relay removed (custom): fields stay for compatibility, always
-	// saved disabled with no address.
-	next.Network.APIRelayEnabled = false
-	next.Network.SharedRelayEnabled = false
-	next.Network.APIRelay = ""
+	// One normalization for every write path (custom): removed
+	// upstream-proxy/relay features saved disabled and cleared.
+	next.NormalizeForSave()
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
 	if err := next.Validate(); err != nil {
@@ -1204,7 +1252,7 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 			return settingsChange{}, fmt.Errorf("invalid network.api_relay: %w", err)
 		}
 	}
-	next.SettingsRevision = d.settingsRev.Load() + 1
+	next.SettingsRevision = claimedRev
 	if err := config.Save(d.paths.Config, next); err != nil {
 		return settingsChange{}, err
 	}
@@ -1214,7 +1262,7 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 	d.mu.Lock()
 	d.cfg = next
 	d.mu.Unlock()
-	d.settingsRev.Store(next.SettingsRevision)
+	// The revision was already claimed by CAS before the save.
 	if next.Dashboard.Username != prev.Dashboard.Username {
 		logx.Info("dashboard username changed old=%s new=%s", prev.Dashboard.Username, next.Dashboard.Username)
 	}

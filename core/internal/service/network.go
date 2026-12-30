@@ -95,12 +95,9 @@ func configureAPIRelay(n config.Network) error {
 	case proxyAddress != "":
 		logx.Info("connections to Mozilla and the control plane go through the upstream proxy=%s kind=%s", proxyAddress, proxyKind)
 	}
+	// Relay removed (custom): APIRelayInUse is always "", so raw is
+	// always empty and the relay transport below is never installed.
 	raw := strings.TrimSpace(n.APIRelayInUse())
-	if raw != "" {
-		if err := config.ValidateRelay(raw); err != nil {
-			return err
-		}
-	}
 	// An enabled personal relay takes precedence. Turning it off must not
 	// disable the independently configured shared Guardian-only fallback.
 	guardian.SetRegionRecovery(nil)

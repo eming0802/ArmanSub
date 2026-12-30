@@ -156,11 +156,11 @@ input.secret:not(.revealed) { -webkit-text-security: disc; }
 
 .switch { display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; color: var(--text); user-select: none; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.switch span {
-  position: relative; width: 34px; height: 20px; border-radius: 999px;
+.switch input + span {
+  position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
   background: var(--surface-3); border: 1px solid var(--border-strong); transition: background .15s;
 }
-.switch span::after {
+.switch input + span::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
   background: var(--muted); transition: transform .15s, background .15s;
 }
@@ -1063,3 +1063,89 @@ button.btn.sm.sub-fmt-copy {
 .facts dd { word-break: break-word; }
 .ip-row { flex-wrap: wrap; }
 .ip-addr { min-width: 0; }
+
+/* Logs + settings layout fixes (mobile feedback 2026-12-30): the follow
+   switch label is plain text beside the track, the log message column
+   takes the remaining width, and settings sections sit compact with
+   the intro aligned to the setting text column. */
+.switch-label { white-space: nowrap; line-height: 1; }
+.log-row { grid-template-columns: 8.4rem 3.4rem minmax(0, 1fr); gap: .6rem; align-items: baseline; }
+.log-time, .log-level { white-space: nowrap; }
+.log-msg { min-width: 0; }
+.mini-log .log-row { grid-template-columns: 4.6rem 3.2rem minmax(0, 1fr); }
+fieldset.card { gap: .4rem; }
+.set-intro { min-height: 0; margin-left: calc(36px + .95rem); }
+.set-text small { min-height: 0; }
+.set-row { padding: .65rem 0; }
+@media (max-width: 860px) {
+  .set-intro { min-height: 0; }
+  .set-text small { min-height: 0; }
+}
+@media (max-width: 640px) {
+  .toolbar input[type="search"], .toolbar select { min-width: 0; flex: 1 1 8rem; }
+  .terminal .log-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "time level" "msg msg";
+    gap: .1rem .6rem; padding: .3rem .7rem;
+  }
+  .terminal .log-time { grid-area: time; }
+  .terminal .log-level { grid-area: level; }
+  .terminal .log-msg { grid-area: msg; }
+  .set-intro { margin-left: calc(36px + .95rem); }
+}
+
+/* Settings rows compact globally (mobile feedback 2026-12-30): no
+   reserved hint height, tighter row/section spacing both form factors. */
+.settings-body { gap: .8rem; }
+fieldset.card { gap: .3rem; padding: .95rem 1.1rem; }
+.set-row { padding: .5rem 0; gap: .25rem .85rem; }
+.set-text { gap: .08rem; }
+.set-text small { line-height: 1.4; }
+.set-text small.points { gap: .08rem; }
+.set-intro { margin-left: calc(36px + .85rem); }
+@media (max-width: 640px) {
+  fieldset.card { padding: .85rem .9rem; }
+  .set-row { padding: .45rem 0; }
+  .set-intro { margin-left: calc(36px + .85rem); }
+}
+
+/* Global compact layout: less blank space on every page, no truncation. */
+.topbar { padding: 1rem 1.6rem .6rem; }
+main { padding: .35rem 1.6rem 1.6rem; }
+.view { gap: .8rem; }
+.card { padding: .9rem 1.05rem; }
+.card-head { margin-bottom: .55rem; }
+.grid-2, .kpis, .help-grid { gap: .8rem; }
+.hero { padding: 1rem 1.15rem; }
+.chips { margin-top: .5rem; }
+.facts { gap: .35rem 1rem; }
+.notices { gap: .5rem; }
+.notice { padding: .7rem 2.6rem .7rem .9rem; }
+.help-card h3 { margin-bottom: .35rem; }
+.help-card ul { margin-top: .35rem; gap: .2rem; }
+.help-fields { gap: .35rem; margin-top: .5rem; }
+.folder { padding: .5rem .7rem; }
+.toolbar-row { gap: .6rem; }
+.account-list { gap: .55rem; }
+.account { gap: .8rem; padding: .8rem .95rem; }
+.empty { padding: 1.4rem 1rem; gap: .4rem; }
+.table th { padding: .5rem .9rem; }
+.table td { padding: .5rem .9rem; }
+.conn-table td { padding: .35rem .9rem; }
+.conn-empty { padding: 1.2rem; }
+.logs-tabs { margin-bottom: .6rem; }
+.settings { gap: 1.1rem; }
+.set-row { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 370px); }
+.set-ctl select { width: 100%; min-width: 0; text-overflow: clip; }
+@media (max-width: 900px) {
+  .topbar { padding: .8rem 1rem .45rem; }
+  main { padding: .3rem 1rem 1.2rem; }
+  .view { gap: .65rem; }
+  .card { padding: .8rem .9rem; }
+  .hero { padding: .85rem .95rem; }
+  .grid-2, .kpis, .help-grid { gap: .65rem; }
+  .table th, .table td { padding: .45rem .65rem; }
+  .set-row { grid-template-columns: 32px minmax(0, 1fr); }
+  .set-ctl { grid-column: 2 / -1; }
+  .set-ctl select { width: 100%; }
+}

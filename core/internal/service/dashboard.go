@@ -651,8 +651,20 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// writeError is the one error shape every API handler answers with
+// (custom): {"error": message}, plus a machine-readable "code" when
+// the caller names one (writeErrorCode), so clients never parse the
+// message text.
 func writeError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, map[string]string{"error": message})
+	writeErrorCode(w, status, "", message)
+}
+
+func writeErrorCode(w http.ResponseWriter, status int, code, message string) {
+	body := map[string]string{"error": message}
+	if code != "" {
+		body["code"] = code
+	}
+	writeJSON(w, status, body)
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {

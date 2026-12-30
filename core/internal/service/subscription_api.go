@@ -16,20 +16,20 @@ func (d *Daemon) subscriptionStore() (*subscription.Store, error) {
 func subError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, subscription.ErrNotFound):
-		writeError(w, http.StatusNotFound, err.Error())
+		writeErrorCode(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, subscription.ErrAlreadyExists):
-		writeError(w, http.StatusConflict, err.Error())
+		writeErrorCode(w, http.StatusConflict, "already_exists", err.Error())
 	case errors.Is(err, subscription.ErrGroupDisabled):
-		writeError(w, http.StatusForbidden, err.Error())
+		writeErrorCode(w, http.StatusForbidden, "group_disabled", err.Error())
 	default:
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeErrorCode(w, http.StatusBadRequest, "bad_request", err.Error())
 	}
 }
 
 func (s *dashboardServer) handleSubscriptions(w http.ResponseWriter, r *http.Request) {
 	store, err := s.d.subscriptionStore()
 	if err != nil {
-		writeError(w, 500, err.Error())
+		writeErrorCode(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	groups, err := store.List()
@@ -37,7 +37,7 @@ func (s *dashboardServer) handleSubscriptions(w http.ResponseWriter, r *http.Req
 		subError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"groups": groups, "formats": subscription.AllFormats(), "regions": s.d.regionCodes()})
+	writeJSON(w, http.StatusOK, map[string]any{"groups": groups, "formats": subscription.AllFormats(), "regions": s.d.regionCodes()})
 }
 
 func (s *dashboardServer) handleSubscriptionCreate(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +50,7 @@ func (s *dashboardServer) handleSubscriptionCreate(w http.ResponseWriter, r *htt
 	}
 	store, err := s.d.subscriptionStore()
 	if err != nil {
-		writeError(w, 500, err.Error())
+		writeErrorCode(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	group := in.Group
@@ -62,7 +62,7 @@ func (s *dashboardServer) handleSubscriptionCreate(w http.ResponseWriter, r *htt
 		subError(w, err)
 		return
 	}
-	writeJSON(w, 201, created)
+	writeJSON(w, http.StatusCreated, created)
 }
 
 func (s *dashboardServer) handleSubscriptionUpdate(w http.ResponseWriter, r *http.Request) {
@@ -76,7 +76,7 @@ func (s *dashboardServer) handleSubscriptionUpdate(w http.ResponseWriter, r *htt
 	in.Group.ID = r.PathValue("id")
 	store, err := s.d.subscriptionStore()
 	if err != nil {
-		writeError(w, 500, err.Error())
+		writeErrorCode(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	if len(in.Group.Nodes) == 0 && len(in.Regions) > 0 {
@@ -87,20 +87,20 @@ func (s *dashboardServer) handleSubscriptionUpdate(w http.ResponseWriter, r *htt
 		subError(w, err)
 		return
 	}
-	writeJSON(w, 200, updated)
+	writeJSON(w, http.StatusOK, updated)
 }
 
 func (s *dashboardServer) handleSubscriptionDelete(w http.ResponseWriter, r *http.Request) {
 	store, err := s.d.subscriptionStore()
 	if err != nil {
-		writeError(w, 500, err.Error())
+		writeErrorCode(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	if err := store.Delete(r.PathValue("id")); err != nil {
 		subError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *dashboardServer) handleSubscriptionEnabled(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +112,7 @@ func (s *dashboardServer) handleSubscriptionEnabled(w http.ResponseWriter, r *ht
 	}
 	store, err := s.d.subscriptionStore()
 	if err != nil {
-		writeError(w, 500, err.Error())
+		writeErrorCode(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	group, err := store.SetEnabled(r.PathValue("id"), in.Enabled)
@@ -120,7 +120,7 @@ func (s *dashboardServer) handleSubscriptionEnabled(w http.ResponseWriter, r *ht
 		subError(w, err)
 		return
 	}
-	writeJSON(w, 200, group)
+	writeJSON(w, http.StatusOK, group)
 }
 
 // handleSubscriptionLink serves /app/sub/{id}?format=... The group ID is
@@ -128,7 +128,7 @@ func (s *dashboardServer) handleSubscriptionEnabled(w http.ResponseWriter, r *ht
 func (s *dashboardServer) handleSubscriptionLink(w http.ResponseWriter, r *http.Request) {
 	store, err := s.d.subscriptionStore()
 	if err != nil {
-		writeError(w, 500, err.Error())
+		writeErrorCode(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	group, err := store.Get(r.PathValue("id"))
@@ -152,7 +152,7 @@ func (s *dashboardServer) handleSubscriptionLink(w http.ResponseWriter, r *http.
 	}
 	w.Header().Set("Content-Type", result.Format.ContentType())
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(200)
+	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(result.Body))
 }
 

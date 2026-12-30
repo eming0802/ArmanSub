@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"net"
 	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -65,16 +64,16 @@ const (
 
 // Config is the complete daemon configuration.
 type Config struct {
-	Version   int       `json:"version"`
+	Version int `json:"version"`
 	// SettingsRevision persists the settings optimistic-concurrency
 	// revision across restarts (custom).
-	SettingsRevision uint64 `json:"settings_revision,omitempty"`
-	Proxy     Proxy     `json:"proxy"`
-	Accounts  Accounts  `json:"accounts"`
-	Dashboard Dashboard `json:"dashboard"`
-	Network   Network   `json:"network"`
-	DNS       DNS       `json:"dns"`
-	Routing   Routing   `json:"routing"`
+	SettingsRevision uint64    `json:"settings_revision,omitempty"`
+	Proxy            Proxy     `json:"proxy"`
+	Accounts         Accounts  `json:"accounts"`
+	Dashboard        Dashboard `json:"dashboard"`
+	Network          Network   `json:"network"`
+	DNS              DNS       `json:"dns"`
+	Routing          Routing   `json:"routing"`
 	// SystemProxy is separate from Proxy so that switching it does not
 	// restart the proxy.
 	SystemProxy SystemProxy `json:"system_proxy"`
@@ -644,7 +643,7 @@ func Load(path string) (cfg Config, created bool, err error) {
 	// Version 1 added the region's preset rules by itself; they are in
 	// the Direct list now, where the user can change them.
 	if cfg.Version < 2 {
-		
+
 		rewrite = true
 	}
 	if err := cfg.Validate(); err != nil {
@@ -771,24 +770,6 @@ func ValidateUpstreamProxy(n Network, listen string) error {
 	return nil
 }
 
-// ValidateRelay checks an API relay URL: empty (none), or https:// with a
-// host. Plain http is refused: the sign-in and the account tokens cross
-// the relay.
-func ValidateRelay(raw string) error {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil
-	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return err
-	}
-	if u.Scheme != "https" || u.Host == "" {
-		return errors.New("must be an https:// URL (the sign-in and the account tokens cross it)")
-	}
-	return nil
-}
-
 // The network.api_relay_ech choices.
 const (
 	RelayECHOff     = "off"
@@ -825,10 +806,28 @@ func ParseECHSource(raw string) (name string, key []byte, err error) {
 	return "", key, nil
 }
 
+// NormalizeForSave applies the one normalization every config write
+// path shares (custom): removed features (upstream proxy, relay) are
+// saved disabled with their credentials/address cleared, and legacy
+// fields are cleaned. Fields stay in the file for compatibility with
+// old configs; nothing connects through them.
+func (c *Config) NormalizeForSave() {
+	c.Version = CurrentVersion
+	c.Proxy.AllowLocked = false // ignored; see config.Proxy
+	c.Tun.Programs = CleanTunPrograms(c.Tun.Programs)
+	c.Network.UpstreamProxyEnabled = false
+	c.Network.UpstreamProxyUsername = ""
+	c.Network.UpstreamProxyPassword = ""
+	c.Network.APIRelayEnabled = false
+	c.Network.SharedRelayEnabled = false
+	c.Network.APIRelay = ""
+}
+
 // Save writes cfg to path with owner-only permissions; the file can hold
-// the dashboard password hash.
+// the dashboard password hash. The copy written is normalized
+// (NormalizeForSave) whichever path saves it.
 func Save(path string, cfg Config) error {
-	cfg.Version = CurrentVersion
+	cfg.NormalizeForSave()
 	if err := securefile.EnsurePrivateDir(filepath.Dir(path)); err != nil {
 		return err
 	}
@@ -896,17 +895,8 @@ func (c Config) Validate() error {
 	if err := resolver.Validate(c.DNS.Servers); err != nil {
 		return fmt.Errorf("dns.servers: %w", err)
 	}
-	if err := ValidateRelay(c.Network.APIRelay); err != nil {
-		return fmt.Errorf("network.api_relay: %w", err)
-	}
-	switch c.Network.APIRelayECH {
-	case "", RelayECHOff, RelayECHOn, RelayECHRequire:
-	default:
-		return fmt.Errorf("network.api_relay_ech: %q is not off, on, or require", c.Network.APIRelayECH)
-	}
-	if _, _, err := ParseECHSource(c.Network.APIRelayECHConfig); err != nil {
-		return fmt.Errorf("network.api_relay_ech_config: %w", err)
-	}
+	// Relay fields are compatibility-only (feature removed, custom):
+	// stale values in an old file must not fail validation or startup.
 	if !hellosplit.Valid(c.Network.HelloSplit) {
 		return fmt.Errorf("network.hello_split: %q is not auto, off, sni, first-byte, or record", c.Network.HelloSplit)
 	}

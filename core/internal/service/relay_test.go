@@ -126,20 +126,6 @@ func TestRelayTransportReportsRefusal(t *testing.T) {
 	}
 }
 
-func TestValidateRelay(t *testing.T) {
-	for raw, ok := range map[string]bool{
-		"":                                       true,
-		"https://relay.example.workers.dev":      true,
-		"https://example.com/relay.php?secret=k": true,
-		"http://example.com/relay.php":           false,
-		"relay.example":                          false,
-	} {
-		if err := config.ValidateRelay(raw); (err == nil) != ok {
-			t.Errorf("%q: %v", raw, err)
-		}
-	}
-}
-
 // counting passes requests on and counts them.
 type counting struct {
 	n  atomic.Int32

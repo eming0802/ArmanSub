@@ -119,6 +119,11 @@ func OpenAccounts(paths DataPaths, cfg *config.Config) (*accounts.Store, []strin
 	}
 	enabled, changed := ReconcileAccountOrder(cfg, list)
 	if changed {
+		// Same normalization and revision bump as a settings save
+		// (custom), so a dashboard snapshot from before the restart
+		// cannot overwrite the reconciled order.
+		cfg.NormalizeForSave()
+		cfg.SettingsRevision++
 		if err := config.Save(paths.Config, *cfg); err != nil {
 			return nil, nil, fmt.Errorf("saving account order: %w", err)
 		}

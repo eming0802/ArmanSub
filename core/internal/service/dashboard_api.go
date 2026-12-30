@@ -458,12 +458,12 @@ func (s *dashboardServer) handleSignInCancel(w http.ResponseWriter, r *http.Requ
 }
 
 type settingsView struct {
-	Config        config.Config `json:"config"`
+	Config config.Config `json:"config"`
 	// Revision is the optimistic-concurrency version of these settings;
 	// PUT /api/settings must send it back unchanged.
-	Revision uint64 `json:"revision"`
-	LoginRequired bool          `json:"dashboard_login_required"`
-	DataDir       string        `json:"data_dir"`
+	Revision      uint64 `json:"revision"`
+	LoginRequired bool   `json:"dashboard_login_required"`
+	DataDir       string `json:"data_dir"`
 	// ProgramDir is the program's folder (the desktop app's, when the core
 	// belongs to it).
 	ProgramDir string `json:"program_dir,omitempty"`
@@ -506,12 +506,12 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if in.Revision == nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": errSettingsConflict.Error(), "code": "settings_conflict"})
+		writeErrorCode(w, http.StatusConflict, "settings_conflict", errSettingsConflict.Error())
 		return
 	}
 	change, err := s.d.updateSettingsRev(in.Config, in.DashboardPassword, in.Revision)
 	if errors.Is(err, errSettingsConflict) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "settings_conflict"})
+		writeErrorCode(w, http.StatusConflict, "settings_conflict", err.Error())
 		return
 	}
 	if err != nil {

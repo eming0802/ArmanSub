@@ -319,12 +319,14 @@ func TestParseECHSource(t *testing.T) {
 			t.Errorf("%q: got %s (%v), want %s", raw, got, err, want)
 		}
 	}
-	for mode, ok := range map[string]bool{"": true, "off": true, "on": true, "require": true, "yes": false} {
-		cfg := config.Default()
-		cfg.Network.APIRelayECH = mode
-		if err := cfg.Validate(); (err == nil) != ok {
-			t.Errorf("api_relay_ech %q: %v", mode, err)
-		}
+	// Relay removed (custom): stale relay/ECH values in an old config
+	// must not fail validation.
+	cfg := config.Default()
+	cfg.Network.APIRelay = "http://relay.example/"
+	cfg.Network.APIRelayECH = "yes"
+	cfg.Network.APIRelayECHConfig = "not a key!!"
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("stale relay values must validate: %v", err)
 	}
 }
 

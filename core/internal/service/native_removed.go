@@ -53,7 +53,7 @@ type RunningProgram struct {
 }
 
 func gone(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "removed in native variant", http.StatusGone)
+	writeErrorCode(w, http.StatusGone, "removed", "removed in native variant")
 }
 func (s *dashboardServer) handleWarp(w http.ResponseWriter, r *http.Request)           { gone(w, r) }
 func (s *dashboardServer) handleWarpTest(w http.ResponseWriter, r *http.Request)       { gone(w, r) }
