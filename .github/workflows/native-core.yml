@@ -1,6 +1,9 @@
 name: native-core
 on:
   workflow_dispatch:
+  push:
+    branches: [native]
+    paths: [".github/workflows/native-core.yml", "core/**"]
 permissions:
   contents: read
 jobs:
