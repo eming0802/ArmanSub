@@ -461,8 +461,8 @@ func Default() Config {
 			Listen:  DefaultDashboardListen,
 		},
 		Network: Network{
-			APIRelayEnabled:    true,
-			SharedRelayEnabled: true,
+			APIRelayEnabled:    false,
+			SharedRelayEnabled: false,
 			APIRelayECH:        RelayECHOn,
 			GuardianEndpoint:   guardian.DefaultEndpoint,
 			HelloSplit:         hellosplit.Auto,
@@ -699,19 +699,17 @@ func (n Network) UpstreamProxyInUse() string {
 	return ""
 }
 
-// APIRelayInUse is the relay the control-plane requests may use: empty
-// while network.api_relay_enabled is off.
+// APIRelayInUse always returns "": the relay feature was removed
+// (custom; deployment does not consider Mozilla-blocked networks).
+// The config fields stay for compatibility with old files, but
+// nothing connects through them.
 func (n Network) APIRelayInUse() string {
-	if !n.APIRelayEnabled {
-		return ""
-	}
-	return n.APIRelay
+	return ""
 }
 
-// SharedRelayInUse is independent of the personal relay's switch and saved
-// address. Only an enabled, nonempty personal relay takes priority.
+// SharedRelayInUse always returns false: see APIRelayInUse.
 func (n Network) SharedRelayInUse() bool {
-	return n.SharedRelayEnabled && strings.TrimSpace(n.APIRelayInUse()) == ""
+	return false
 }
 
 // SettleUpstreamProxy is the upstream proxy as a client saved it over prev:
