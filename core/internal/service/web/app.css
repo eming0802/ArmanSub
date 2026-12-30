@@ -1060,3 +1060,6 @@ button.btn.sm.sub-fmt-copy {
 @media (max-width: 380px) {
   #view-overview #hero-message { min-height: 0; }
 }
+.facts dd { word-break: break-word; }
+.ip-row { flex-wrap: wrap; }
+.ip-addr { min-width: 0; }
