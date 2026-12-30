@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/armanlife/arman-vpn-client/core/internal/logx"
@@ -34,7 +35,9 @@ const (
 
 type SOCKSServer struct {
 	// Auth, when set, requires username/password authentication.
-	Auth *socksCredentials
+	// Set it through SetAuth so it can change while serving.
+	Auth   *socksCredentials
+	authMu sync.RWMutex
 	// Notices, when set, collects requests refused because of a limit, for
 	// the dashboard.
 	Notices *Notices
@@ -140,7 +143,7 @@ func (s *SOCKSServer) handleConn(conn net.Conn) {
 		s.serveHTTP(client, clientAddr, start)
 		return
 	}
-	command, target, replyCode, err := handshakeSOCKS5Request(client, s.Auth)
+	command, target, replyCode, err := handshakeSOCKS5Request(client, s.auth())
 	if err == nil && command == socksCmdUDP {
 		if s.handshakeTimeout > 0 {
 			_ = conn.SetDeadline(time.Time{})
@@ -225,6 +228,21 @@ func clientAffinityKey(addr net.Addr) string {
 
 // socksCredentials is the username and password clients must present.
 type socksCredentials struct{ username, password string }
+
+// SetAuth replaces the credentials clients must present; it takes
+// effect for new connections without restarting the server. An empty
+// username disables authentication.
+func (s *SOCKSServer) SetAuth(username, password string) {
+	s.authMu.Lock()
+	s.Auth = SOCKSCredentials(username, password)
+	s.authMu.Unlock()
+}
+
+func (s *SOCKSServer) auth() *socksCredentials {
+	s.authMu.RLock()
+	defer s.authMu.RUnlock()
+	return s.Auth
+}
 
 func SOCKSCredentials(username, password string) *socksCredentials {
 	if username == "" {

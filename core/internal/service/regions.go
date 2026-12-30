@@ -32,6 +32,7 @@ type regionEgress struct {
 	listener   net.Listener
 	controller *proxy.Controller
 	routed     *proxy.RoutedOpener
+	socks      *proxy.SOCKSServer
 }
 
 type regionManager struct {
@@ -125,7 +126,8 @@ func (d *Daemon) serveRegion(eg *regionEgress) {
 	eg.routed = routed
 	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, 256)
 	cfg := d.config()
-	socks.Auth = proxy.SOCKSCredentials(cfg.Proxy.Username, cfg.Proxy.Password)
+	socks.SetAuth(cfg.Proxy.Username, cfg.Proxy.Password)
+	eg.socks = socks
 	socks.Notices = d.notices
 	socks.Conns = d.conns
 	proxy.ServeSOCKS(eg.listener, socks)
@@ -318,4 +320,18 @@ func (d *Daemon) regionNodes(codes []string) []subscription.Node {
 		})
 	}
 	return nodes
+}
+
+// refreshRegionAuth applies new proxy credentials to every live region
+// egress listener, so a credential change takes effect without a
+// process restart.
+func (d *Daemon) refreshRegionAuth(username, password string) {
+	m := d.regions()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, eg := range m.byCode {
+		if eg.socks != nil {
+			eg.socks.SetAuth(username, password)
+		}
+	}
 }

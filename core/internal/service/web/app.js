@@ -15,6 +15,118 @@ function t(key, vars = {}) {
   const text = LANGS[lang]?.[key] ?? LANGS.en?.[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? `{${n}}`);
 }
+const ERROR_KEYS = {
+  "unknown account": "error.unknown_account",
+  "no stored password for this account; enter it": "error.no_stored_password",
+  "unknown sign-in": "error.unknown_signin",
+  "the programs that skip the VPN are not chosen here": "error.tun_programs",
+  "the proxy is not running": "error.proxy_not_running",
+  "only the program on this computer can exit it": "error.exit_local_only",
+  "this copy is not hosted by the tray or the desktop app; stop it where it runs (its terminal, or systemd)": "error.exit_not_hosted",
+  "the folder can only be opened from a browser on this computer": "error.folder_local_only",
+  "the TUN mode is not available here": "error.tun_unavailable",
+  "streaming unsupported": "error.streaming_unsupported",
+  "subscription disabled": "error.subscription_disabled",
+  "the order must list every account exactly once": "error.order_all_accounts",
+  "only enabled accounts can be activated": "error.only_enabled_activate",
+  "the dashboard username has at most 64 characters, without spaces or ':'": "error.dashboard_username_rule",
+  "set a password for the dashboard username": "error.dashboard_password_required",
+  "set a dashboard username and password before opening the dashboard to other devices": "error.dashboard_login_before_open",
+  "wrong username or password": "login.wrong",
+  "email and password are required": "error.email_password_required",
+  "email is required": "error.email_required",
+  "this sign-in is not waiting for input": "error.signin_not_waiting",
+  "Signing in": "signin.msg_signing_in",
+  "Checking": "signin.msg_checking",
+  "Sign-in cancelled": "signin.msg_cancelled",
+  "The account was not added.": "signin.msg_not_added",
+  "Account added": "signin.msg_added",
+  "Enter the code from your authenticator app.": "signin.msg_totp",
+  "Wrong code. Enter the code the authenticator app shows now.": "signin.err_wrong_totp",
+  "Wrong or expired code. Use the code from the latest email from Mozilla; an older code stops working when a new one is sent.": "signin.err_wrong_code",
+  "No Firefox Account exists for this email.": "signin.err_no_account",
+  "Incorrect password.": "signin.err_wrong_password",
+  "Too many attempts. Wait a while and try again.": "signin.err_throttled",
+  "This account has no password: it was made with Google or Apple sign-in. Set one on accounts.firefox.com (Forgot password), then sign in with it.": "signin.err_no_password",
+  "The unblock code was not accepted.": "signin.err_unblock_rejected",
+  "Too many wrong codes. Start the sign-in again.": "signin.err_too_many_codes",
+  "The sign-in took too long. Start it again.": "signin.err_timed_out",
+  "Mozilla did not complete the final step of adding the account (HTTP 406).": "signin.err_token_blocked",
+  "Mozilla's security check refused this sign-in from here. Sign in with the browser in the Arman VPN app instead.": "signin.err_blocked",
+  "DNS did not answer. Turn on the system DNS in Settings, or reset the settings.": "signin.err_dns",
+  "No IP address was returned for the relay hostname.": "settings.relay_detail_0",
+  "DNS could not resolve the relay hostname using the configured servers.": "settings.relay_detail_1",
+  "ECH configuration is available.": "settings.relay_detail_2",
+  "TLS connected with ECH; the certificate was verified.": "settings.relay_detail_3",
+  "TLS connected without ECH; the certificate was verified.": "settings.relay_detail_4",
+  "The first relay attempt did not complete; retrying once with TLS 1.2 without ECH.": "settings.relay_detail_5",
+  "TLS 1.2 connected; the certificate was verified.": "settings.relay_detail_6",
+  "The relay could not be reached normally; retrying through chatgpt.com with the relay's SNI and HTTP Host.": "settings.relay_detail_7",
+  "Using the relay's previously successful connection through chatgpt.com.": "settings.relay_detail_8",
+  "TLS connected through chatgpt.com with the relay's server name; the certificate was verified.": "settings.relay_detail_9",
+  "ECH is required by the settings; ordinary TLS fallback was not attempted.": "settings.relay_detail_10",
+  "The relay health request was not accepted.": "settings.relay_detail_11",
+  "Access was denied. Check the relay secret, deployment, and host access rules.": "settings.relay_detail_12",
+  "The relay or its hosting service is rate limiting requests.": "settings.relay_detail_13",
+  "The address redirects to another page. Redirects are not followed by the relay test.": "settings.relay_detail_14",
+  "The relay address or health endpoint was not found.": "settings.relay_detail_15",
+  "The relay or its hosting service returned a server error. Check its deployment and request limits.": "settings.relay_detail_16",
+  "The relay test was cancelled.": "settings.relay_detail_17",
+  "The current step timed out before a response was received.": "settings.relay_detail_18",
+  "DNS could not resolve the relay hostname.": "settings.relay_detail_19",
+  "The TLS certificate issuer is not trusted.": "settings.relay_detail_20",
+  "The TLS certificate does not match the relay hostname.": "settings.relay_detail_21",
+  "The TLS certificate is invalid or outside its validity period.": "settings.relay_detail_22",
+  "The server did not accept the ECH configuration.": "settings.relay_detail_23",
+  "The endpoint did not answer with a valid TLS record.": "settings.relay_detail_24",
+  "The connection was refused.": "settings.relay_detail_25",
+  "The connection was reset before the current step completed.": "settings.relay_detail_26",
+  "The connection was closed before the current step completed (EOF).": "settings.relay_detail_27",
+  "No ECH configuration was found for the relay hostname.": "settings.relay_detail_28",
+  "Firefox Accounts": "settings.dns_role_accounts",
+  "Guardian (proxy pass)": "settings.dns_role_guardian",
+  "Server list": "settings.dns_role_server_list",
+  "Proxy server (Fastly)": "settings.dns_role_proxy_server",
+};
+function localizeError(message) {
+  if (!message || lang !== "zh") return message;
+  if (ERROR_KEYS[message]) return t(ERROR_KEYS[message]);
+  const prefixes = [
+    ["invalid dns.servers: ", "error.invalid_dns"],
+    ["invalid network.api_relay: ", "error.invalid_relay"],
+    ["unknown account ", "error.unknown_account_id"],
+    ["No usable account: ", "state.no_usable_account"],
+  ];
+  const msSuffix = message.match(/^(.*) \((\d+) ms\)$/);
+  if (msSuffix && ERROR_KEYS[msSuffix[1]]) return t(ERROR_KEYS[msSuffix[1]]) + ` (${msSuffix[2]} ms)`;
+  const emailCode = message.match(/^Enter the verification code sent to (.+)\.$/);
+  if (emailCode) return t("signin.msg_email_code", { email: emailCode[1] });
+  for (const [prefix, key] of prefixes) {
+    if (message.startsWith(prefix)) return t(key, { detail: message.slice(prefix.length) });
+  }
+  return message;
+}
+function relayWord(kind, value) {
+  if (lang !== "zh") return kind === "status" ? String(value || "").toUpperCase() : value;
+  const key = `settings.relay_${kind}_${value}`;
+  return t(key) === key ? value : t(key);
+}
+function stateMessage(state) {
+  if (!state) return "";
+  const message = state.message || "";
+  if (lang !== "zh") return message;
+  const known = {
+    "Starting": "state.starting",
+    "Proxy off": "state.proxy_off",
+    "Waiting for a network connection": "state.waiting_network",
+    "Add an account in the dashboard to start the proxy": "state.no_accounts",
+  };
+  if (known[message]) return t(known[message]);
+  if (message.startsWith("No usable account: ")) return t("state.no_usable_account", { detail: message.slice("No usable account: ".length) });
+  const suffix = ". Choose another SOCKS5 listen address in Settings";
+  if (message.endsWith(suffix)) return t("state.port_in_use", { detail: message.slice(0, -suffix.length) });
+  return localizeError(message);
+}
 async function loadLangs() {
   await Promise.all(["zh", "en"].map(async (code) => {
     try { LANGS[code] = await (await fetch(`lang-${code}.json`)).json(); } catch { LANGS[code] = {}; }
@@ -23,7 +135,10 @@ async function loadLangs() {
 function applyLang() {
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-i18n-html]")) node.innerHTML = t(node.dataset.i18nHtml);
   for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+  for (const node of document.querySelectorAll("[data-i18n-title]")) node.title = t(node.dataset.i18nTitle);
+  for (const node of document.querySelectorAll("[data-i18n-aria-label]")) node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
   if (typeof subState !== "undefined" && subState.loaded) renderSubscriptions();
   for (const id of ["#lang-label", "#login-lang-label"]) { const label = $(id); if (label) label.textContent = lang === "zh" ? "EN" : "中"; }
   if (state.view) showView(state.view);
@@ -82,10 +197,10 @@ async function api(method, path, body) {
   try { data = await response.json(); } catch { /* empty body */ }
   if (response.status === 401 && path !== "/api/session") {
     showLogin();
-    throw new ApiError(401, "login required");
+    throw new ApiError(401, t("login.required"));
   }
   if (!response.ok) {
-    throw new ApiError(response.status, (data && data.error) || response.statusText);
+    throw new ApiError(response.status, localizeError((data && data.error) || response.statusText));
   }
   return data;
 }
@@ -136,12 +251,12 @@ function validDate(value) {
 
 function formatTime(value) {
   const date = validDate(value);
-  return date ? date.toLocaleString() : "";
+  return date ? date.toLocaleString(lang === "zh" ? "zh-CN" : "en") : "";
 }
 
 function formatDate(value) {
   const date = validDate(value);
-  return date ? date.toLocaleDateString() : "";
+  return date ? date.toLocaleDateString(lang === "zh" ? "zh-CN" : "en") : "";
 }
 
 function relative(value) {
@@ -150,18 +265,18 @@ function relative(value) {
   const seconds = Math.round((date.getTime() - Date.now()) / 1000);
   const abs = Math.abs(seconds);
   const unit = abs < 90 ? [seconds, "second"] : abs < 5400 ? [Math.round(seconds / 60), "minute"] : abs < 172800 ? [Math.round(seconds / 3600), "hour"] : [Math.round(seconds / 86400), "day"];
-  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(unit[0], unit[1]);
+  return new Intl.RelativeTimeFormat(lang === "zh" ? "zh-CN" : "en", { numeric: "auto" }).format(unit[0], unit[1]);
 }
 
 function duration(from) {
   const date = validDate(from);
   if (!date) return "–";
   let minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) return t("common.duration_m", { m: minutes });
   const hours = Math.floor(minutes / 60);
   minutes %= 60;
-  if (hours < 48) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  if (hours < 48) return t("common.duration_hm", { h: hours, m: String(minutes).padStart(2, "0") });
+  return t("common.duration_dh", { d: Math.floor(hours / 24), h: hours % 24 });
 }
 
 let toastTimer = null;
@@ -194,9 +309,9 @@ async function busy(buttonNode, label, task) {
 async function copyText(text, label = text) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(`Copied ${label}`);
+    toast(t("common.copied_label", { label }));
   } catch {
-    toast("Copy is not available on this connection", true);
+    toast(t("common.copy_unavailable"), true);
   }
 }
 
@@ -212,11 +327,11 @@ function levelClass(percent, threshold) {
 function quotaBar(usage, threshold) {
   const wrap = el("div", { class: "quota" });
   if (!usage) {
-    wrap.append(el("div", { class: "quota-text" }, el("span", { text: "Quota unknown until first use" })));
+    wrap.append(el("div", { class: "quota-text" }, el("span", { text: t("accounts.quota_unknown") })));
     return wrap;
   }
   if (usage.unlimited) {
-    wrap.append(el("div", { class: "quota-text" }, el("span", { text: "Unlimited quota" })));
+    wrap.append(el("div", { class: "quota-text" }, el("span", { text: t("accounts.quota_unlimited") })));
     return wrap;
   }
   const limit = usage.limit_bytes || 0;
@@ -224,32 +339,32 @@ function quotaBar(usage, threshold) {
   const percent = usagePercent(usage) ?? 0;
   const fill = el("div", { class: "quota-fill " + levelClass(percent, threshold) });
   fill.style.width = percent.toFixed(1) + "%";
-  const mark = el("div", { class: "quota-mark", title: `Switches at ${threshold}%` });
+  const mark = el("div", { class: "quota-mark", title: t("accounts.quota_switches_at", { threshold }) });
   mark.style.left = Math.min(100, threshold) + "%";
   wrap.append(
     el("div", { class: "quota-bar" }, fill, mark),
     el("div", { class: "quota-text" },
       el("span", { text: `${gib(used)} / ${gib(limit)} GiB · ${percent.toFixed(0)}%` }),
-      el("span", { text: usage.reset_at ? `resets ${formatDate(usage.reset_at)}` : "" })),
+      el("span", { text: usage.reset_at ? t("accounts.quota_resets", { date: formatDate(usage.reset_at) }) : "" })),
   );
   return wrap;
 }
 
 const STATUS_LABELS = {
-  ready: "Ready",
-  reserved: "Threshold reached",
-  reauth_required: "Needs sign-in",
-  unavailable: "Unavailable",
-  disabled: "Disabled",
+  ready: "accounts.status_ready",
+  reserved: "accounts.status_threshold",
+  reauth_required: "accounts.status_needs_signin",
+  unavailable: "accounts.status_unavailable",
+  disabled: "accounts.status_disabled",
 };
-const PHASE_LABELS = { running: "Connected", waiting: "Waiting", starting: "Starting", error: "Error", off: "Off" };
+const PHASE_LABELS = { running: "overview.connected", waiting: "overview.waiting", starting: "overview.starting", error: "overview.error", off: "common.off" };
 
 // statusLabel names an account's status; a reserved account whose quota
 // is spent says so instead of "Threshold reached".
 function statusLabel(account, status = account.status) {
-  if (status === "reserved" && account.reason_code === "quota_exhausted") return "Quota used up";
-  if (status !== "disabled" && account.reason_code === "not_entitled") return "Refused";
-  return STATUS_LABELS[status] || status;
+  if (status === "reserved" && account.reason_code === "quota_exhausted") return t("accounts.status_quota_used_up");
+  if (status !== "disabled" && account.reason_code === "not_entitled") return t("accounts.status_refused");
+  return STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : status;
 }
 
 // placeName names where the proxy leaves from. Mozilla's recommended
@@ -260,21 +375,22 @@ function placeName(proxy, exit = state.status && state.status.exit) {
   // WARP alone has no location of Mozilla's: where WARP leaves, once known.
   if (proxy.selection_source === "warp_only") {
     if (!exit || !exit.country_code) return "WARP";
-    const country = exit.country_name || countryName(exit.country_code);
+    const country = lang === "zh" ? countryName(exit.country_code) : exit.country_name || countryName(exit.country_code);
     return [country, exit.city].filter(Boolean).join(" · ");
   }
   if ((proxy.country_code || "").toUpperCase() === "REC") {
-    if (!exit || !exit.country_code) return "Recommended location";
-    const country = exit.country_name || countryName(exit.country_code);
-    return [country, exit.city].filter(Boolean).join(" · ") + " (recommended)";
+    if (!exit || !exit.country_code) return t("servers.recommended_location");
+    const country = lang === "zh" ? countryName(exit.country_code) : exit.country_name || countryName(exit.country_code);
+    return [country, exit.city].filter(Boolean).join(" · ") + t("servers.recommended_suffix");
   }
-  const country = proxy.country_name || proxy.country_code || "";
+  const country = lang === "zh" && proxy.country_code ? countryName(proxy.country_code) : proxy.country_name || proxy.country_code || "";
   const city = proxy.city_name && proxy.city_name !== country ? proxy.city_name : "";
   return [country, city].filter(Boolean).join(" · ");
 }
 
 function locationName(loc) {
-  return loc.recommended ? "Recommended (anycast)" : loc.name;
+  if (loc.recommended) return t("servers.recommended_anycast");
+  return lang === "zh" && loc.code ? countryName(loc.code) : loc.name;
 }
 
 // Secret fields. The SOCKS5 password, the new dashboard password, and the
@@ -306,8 +422,8 @@ function setRevealed(input, shown) {
   if (input.classList.contains("secret") && TEXT_SECURITY) input.classList.toggle("revealed", shown);
   else input.type = shown ? "text" : "password";
   const toggle = input.nextElementSibling;
-  toggle.title = shown ? "Hide" : "Show";
-  toggle.setAttribute("aria-label", shown ? "Hide the password" : "Show the password");
+  toggle.title = shown ? t("common.hide") : t("common.show");
+  toggle.setAttribute("aria-label", shown ? t("common.hide_password") : t("common.show_password"));
   toggle.replaceChildren(icon(shown ? "eye-off" : "eye"));
 }
 
@@ -319,11 +435,11 @@ function hideSecrets(root) {
 // The public IP is the address websites see: Mozilla's exit, as reported
 // by the public IP check, IPv4 and IPv6 separately (api-ipv4/api-ipv6.ip.sb,
 // else Cloudflare's trace). Sites reachable over IPv6 see the IPv6 one.
-const REGION_NAMES = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
-
 function countryName(code) {
   try {
-    return (REGION_NAMES && code && REGION_NAMES.of(code.toUpperCase())) || code || "";
+    const names = typeof Intl.DisplayNames === "function"
+      ? new Intl.DisplayNames([lang === "zh" ? "zh-CN" : "en"], { type: "region" }) : null;
+    return (names && code && names.of(code.toUpperCase())) || code || "";
   } catch {
     return code || "";
   }
@@ -342,20 +458,20 @@ function ipChip(exit) {
   const both = [exit.ipv4 && `IPv4 ${exit.ipv4}`, exit.ipv6 && `IPv6 ${exit.ipv6}`].filter(Boolean).join(", ");
   return el("span", {
     class: "chip copy ip-chip",
-    title: `Public IP, the address websites see: ${both} (${ipPlace(exit.country_code, exit.city, exit.network)}). Click to copy.`,
+    title: t("overview.public_ip_title", { both, place: ipPlace(exit.country_code, exit.city, exit.network) }),
     onclick: () => copyText(ip),
-  }, flag(exit.country_code), el("span", { class: "muted", text: "Public IP" }), ip);
+  }, flag(exit.country_code), el("span", { class: "muted", text: t("overview.public_ip") }), ip);
 }
 
 // ipBox is the connection test's public IPv4 and IPv6 address with their
 // place; a click on an address copies it.
 function ipBox(ipv4, ipv6, country, city, network) {
-  const row = (family, ip) => el("div", { class: "ip-row", title: "Click to copy", onclick: () => copyText(ip) },
+  const row = (family, ip) => el("div", { class: "ip-row", title: t("common.click_to_copy"), onclick: () => copyText(ip) },
     el("span", { class: "ip-family", text: family }), el("span", { class: "ip-addr", text: ip }));
   return el("div", { class: "ip-box" },
     flag(country),
     el("div", { class: "ip-text" },
-      el("div", { class: "ip-label", text: "Public IP · what websites see" }),
+      el("div", { class: "ip-label", text: t("overview.public_ip_label") }),
       ipv4 ? row("IPv4", ipv4) : null,
       ipv6 ? row("IPv6", ipv6) : null,
       el("div", { class: "muted small", text: ipPlace(country, city, network) })));
@@ -365,7 +481,7 @@ function ipBox(ipv4, ipv6, country, city, network) {
 // for the recommended location and unknown codes.
 function flag(code, recommended = false) {
   code = (code || "").toUpperCase();
-  if (recommended || code === "REC") return el("span", { class: "flag rec", title: "Recommended" }, icon("star"));
+  if (recommended || code === "REC") return el("span", { class: "flag rec", title: t("servers.recommended") }, icon("star"));
   if (!/^[A-Z]{2}$/.test(code)) return el("span", { class: "code", text: code || "?" });
   const img = el("img", { class: "flag", src: `flags/${code.toLowerCase()}.svg`, alt: code, title: code, loading: "lazy" });
   img.addEventListener("error", () => img.replaceWith(el("span", { class: "code", text: code })));
@@ -903,13 +1019,13 @@ function renderWarnings(s) {
   const warnings = [];
   if (!s.dashboard.login_required) {
     warnings.push([s.dashboard.exposed_without_login
-      ? "This dashboard is open to other devices and has no password."
-      : "This dashboard is not protected by a password.",
-    "Set a password", "set-dashboard", 'input[name="dashboard.username"]']);
+      ? t("overview.banner_dashboard_open")
+      : t("overview.banner_dashboard_no_password"),
+    t("overview.banner_set_password"), "set-dashboard", 'input[name="dashboard.username"]']);
   }
   if (s.dashboard.socks_exposed_without_login) {
-    warnings.push(["The proxy is open to other devices and has no password.",
-      "Set a login", "set-local", 'input[name="proxy.username"]']);
+    warnings.push([t("overview.banner_proxy_open"),
+      t("overview.banner_set_login"), "set-local", 'input[name="proxy.username"]']);
   }
   const banner = $("#banner");
   banner.hidden = warnings.length === 0;
@@ -941,7 +1057,7 @@ function showLogin(appOnly = false) {
   $("#app").hidden = true;
   $("#login-view").hidden = false;
   for (const node of $("#login-form").querySelectorAll("input, button, label")) node.hidden = appOnly;
-  $("#login-error").textContent = appOnly ? "Open the web dashboard from the app (About, Web dashboard): it signs you in." : "";
+  $("#login-error").textContent = appOnly ? t("login.app_only") : "";
   stopPolling();
 }
 
@@ -975,7 +1091,7 @@ function renderStatus() {
   const s = state.status;
   if (!s) return;
   const phase = s.state.phase;
-  const label = PHASE_LABELS[phase] || phase;
+  const label = PHASE_LABELS[phase] ? t(PHASE_LABELS[phase]) : phase;
 
   $("#version-tag").textContent = s.version ? `Arman VPN ${s.version}` : "";
   const pill = $("#state-pill");
@@ -983,7 +1099,7 @@ function renderStatus() {
   // A sleeping proxy has its own look everywhere: it is not connected.
   const look = asleep ? "sleeping" : phase;
   pill.className = "pill " + look;
-  pill.textContent = asleep ? "Sleeping" : label;
+  pill.textContent = asleep ? t("overview.sleeping") : label;
   $("#mini-status").className = "mini-status " + look;
   // The recommended location shows the flag of the country it leaves from.
   // So does WARP alone, which has no location of Mozilla's; before the
@@ -994,8 +1110,8 @@ function renderStatus() {
   const placeFlag = s.proxy && placeCode ? [flag(placeCode)] : [];
   $("#mini-flag").replaceChildren(...placeFlag, el("span", { class: "dot" }));
   $("#hero-flag").replaceChildren(...(phase === "running" ? placeFlag : []));
-  $("#mini-title").textContent = asleep ? "Sleeping" : label;
-  $("#mini-sub").textContent = s.proxy ? (asleep ? "wakes on use · " : "") + placeName(s.proxy) : s.state.message;
+  $("#mini-title").textContent = asleep ? t("overview.sleeping") : label;
+  $("#mini-sub").textContent = s.proxy ? (asleep ? t("overview.wakes_on_use", { place: placeName(s.proxy) }) : placeName(s.proxy)) : stateMessage(s.state);
 
   renderWarnings(s);
 
@@ -1007,34 +1123,34 @@ function renderStatus() {
   $("#hero-pulse").className = "pulse " + look;
   const sleeping = asleep;
   const viaWarp = Boolean(s.warp && s.warp.active);
-  $("#hero-eyebrow").textContent = sleeping ? "Sleeping: wakes on the next connection"
-    : phase !== "running" ? "Proxy status"
-    : warpOnly ? "Connected through WARP, without Mozilla"
-    : viaWarp ? "Connected through Mozilla VPN, by way of WARP"
-    : "Connected through Mozilla VPN";
-  $("#hero-title").textContent = phase === "running" ? placeName(s.proxy) || "Connected" : label;
-  let message = phase === "running" ? (warpOnly ? "Cloudflare WARP" : s.proxy ? s.proxy.upstream : "") : s.state.message;
-  if (s.state.retry_at && phase !== "running") message += ` · next attempt ${relative(s.state.retry_at)}`;
-  if (s.pass && s.pass.last_error) message += ` · last renewal error: ${s.pass.last_error}`;
-  if (phase === "off") message = "Turned off: the proxy port is closed and nothing connects to Mozilla. Turn it on here or in the app.";
-  if (sleeping) message = `No connection through Mozilla since ${relative(s.proxy.sleeping_since)}: the session is closed and the account is not used. The next connection, a connection test, or a real-delay test wakes it in a few seconds.`;
+  $("#hero-eyebrow").textContent = sleeping ? t("overview.sleeping_wakes")
+    : phase !== "running" ? t("overview.proxy_status")
+    : warpOnly ? t("overview.connected_warp_only")
+    : viaWarp ? t("overview.connected_mozilla_warp")
+    : t("overview.connected_mozilla");
+  $("#hero-title").textContent = phase === "running" ? placeName(s.proxy) || t("overview.connected") : label;
+  let message = phase === "running" ? (warpOnly ? "Cloudflare WARP" : s.proxy ? s.proxy.upstream : "") : stateMessage(s.state);
+  if (s.state.retry_at && phase !== "running") message += t("overview.next_attempt", { time: relative(s.state.retry_at) });
+  if (s.pass && s.pass.last_error) message += t("overview.last_renewal_error", { error: s.pass.last_error });
+  if (phase === "off") message = t("overview.turned_off_msg");
+  if (sleeping) message = t("overview.sleeping_msg", { time: relative(s.proxy.sleeping_since) });
   $("#hero-message").textContent = message;
   const chips = $("#hero-chips");
   chips.replaceChildren();
   if (s.proxy) {
     // Node.append writes null as the text "null"; leave absent chips out.
     chips.append(...[
-      el("span", { class: "chip copy", title: "Copy the proxy address (SOCKS5 and HTTP)", onclick: () => copyText(s.proxy.listen) }, icon("copy"), "Proxy " + s.proxy.listen),
-      s.proxy.login_required ? el("span", { class: "chip ok", title: "Clients need the SOCKS5 username and password" }, icon("lock"), "Login required") : null,
+      el("span", { class: "chip copy", title: t("overview.copy_proxy_addr"), onclick: () => copyText(s.proxy.listen) }, icon("copy"), t("overview.proxy_chip", { listen: s.proxy.listen })),
+      s.proxy.login_required ? el("span", { class: "chip ok", title: t("overview.login_required_title") }, icon("lock"), t("overview.login_required_chip")) : null,
       el("span", { class: "chip accent", text: { h3: "HTTP/3 · QUIC", h1: "HTTP/1.1 · TLS" }[s.proxy.transport] || "HTTP/2 · TLS" }),
       s.exit ? ipChip(s.exit) : null,
     ].filter(Boolean));
   }
-  if (s.upstream_proxy) chips.append(el("span", { class: "chip ok", title: `Connections to Mozilla go through ${s.upstream_proxy}` }, icon("lan"), "Upstream proxy on"));
-  if (s.warp && s.warp.only) chips.append(el("span", { class: "chip warn", title: "Everything goes through WARP, without Mozilla" }, icon("cloud"), "WARP only"));
-  else if (s.warp && s.warp.active) chips.append(el("span", { class: "chip ok", title: "Connections to Mozilla go through WARP" }, icon("cloud"), "Through WARP"));
+  if (s.upstream_proxy) chips.append(el("span", { class: "chip ok", title: t("overview.upstream_title", { proxy: s.upstream_proxy }) }, icon("lan"), t("overview.upstream_on")));
+  if (s.warp && s.warp.only) chips.append(el("span", { class: "chip warn", title: t("overview.warp_only_title") }, icon("cloud"), t("overview.warp_only")));
+  else if (s.warp && s.warp.active) chips.append(el("span", { class: "chip ok", title: t("overview.through_warp_title") }, icon("cloud"), t("overview.through_warp")));
   $("#run-test").disabled = phase !== "running" || state.testing;
-  $("#power span").textContent = phase === "off" ? "Turn on" : "Turn off";
+  $("#power span").textContent = phase === "off" ? t("overview.turn_on") : t("overview.turn_off");
   $("#power").classList.toggle("primary", phase === "off");
   $("#restart-proxy").disabled = phase === "off";
 
@@ -1046,16 +1162,16 @@ function renderStatus() {
   gauge.setAttribute("stroke-dasharray", `${((percent ?? 0) / 100) * circumference} ${circumference}`);
   gauge.setAttribute("class", "gauge-fill " + (percent === null ? "" : levelClass(percent, state.threshold)));
   $("#kpi-usage").textContent = percent === null ? (active && active.usage && active.usage.unlimited ? "∞" : "–") : `${percent.toFixed(0)}%`;
-  $("#kpi-usage-sub").textContent = active ? active.name : s.accounts.total ? "No active account" : "Add an account to start";
-  $("#kpi-account").title = s.accounts.total ? `${s.accounts.ready || 0} of ${s.accounts.total} accounts ready · the next one takes over at ${state.threshold}%` : "";
+  $("#kpi-usage-sub").textContent = active ? active.name : s.accounts.total ? t("overview.no_active_account") : t("overview.add_account_to_start");
+  $("#kpi-account").title = s.accounts.total ? t("overview.accounts_ready", { ready: s.accounts.ready || 0, total: s.accounts.total, threshold: state.threshold }) : "";
   const test = s.last_test;
   $("#kpi-latency").textContent = test && test.ok ? `${test.total_ms} ms` : "–";
-  $("#kpi-latency-sub").textContent = test ? (test.ok ? `tested ${relative(test.at)}` : "last test failed") : "Run a connection test";
+  $("#kpi-latency-sub").textContent = test ? (test.ok ? t("overview.tested_at", { time: relative(test.at) }) : t("overview.last_test_failed")) : t("overview.run_test_hint");
   renderSpeed(s.traffic);
-  $("#kpi-uptime-label").textContent = asleep ? "Asleep for" : "Uptime";
+  $("#kpi-uptime-label").textContent = asleep ? t("overview.asleep_for") : t("overview.uptime");
   $("#kpi-uptime").textContent = s.proxy ? duration(asleep ? s.proxy.sleeping_since : s.proxy.started_at) : "–";
-  $("#kpi-uptime-sub").textContent = asleep ? `no session · up ${duration(s.proxy.started_at)} in all`
-    : s.pass && s.pass.proxy_pass_expires_at ? `pass renews ${relative(s.pass.proxy_pass_expires_at)}` : "";
+  $("#kpi-uptime-sub").textContent = asleep ? t("overview.no_session_up", { duration: duration(s.proxy.started_at) })
+    : s.pass && s.pass.proxy_pass_expires_at ? t("overview.pass_renews", { time: relative(s.pass.proxy_pass_expires_at) }) : "";
 
   // Active account card.
   const box = $("#active-account");
@@ -1072,23 +1188,23 @@ function renderStatus() {
       quotaBar(active.usage, state.threshold),
     );
   } else {
-    box.append(el("p", { class: "muted", text: s.accounts.total ? "No account is active right now." : "No accounts yet. Add one on the Accounts page." }));
+    box.append(el("p", { class: "muted", text: s.accounts.total ? t("overview.no_account_active_now") : t("overview.no_accounts_yet_hint") }));
   }
 
   // Proxy facts.
   const facts = $("#proxy-facts");
   facts.replaceChildren();
   if (s.proxy) {
-    fact(facts, "SOCKS5", s.proxy.listen + (s.proxy.login_required ? " (username and password required)" : ""), true);
-    fact(facts, "Location", placeName(s.proxy) || "Unknown");
-    fact(facts, "Server", s.proxy.upstream, true);
-    fact(facts, "Selected by", (s.proxy.selection_source || "").replaceAll("_", " "));
-    fact(facts, "Running since", formatTime(s.proxy.started_at));
+    fact(facts, "SOCKS5", s.proxy.listen + (s.proxy.login_required ? t("overview.login_required_suffix") : ""), true);
+    fact(facts, t("overview.fact_location"), placeName(s.proxy) || t("common.unknown"));
+    fact(facts, t("overview.fact_server"), s.proxy.upstream, true);
+    fact(facts, t("overview.fact_selected_by"), t("overview.source_" + (s.proxy.selection_source || "")) === "overview.source_" + (s.proxy.selection_source || "") ? (s.proxy.selection_source || "").replaceAll("_", " ") : t("overview.source_" + (s.proxy.selection_source || "")));
+    fact(facts, t("overview.fact_running_since"), formatTime(s.proxy.started_at));
   } else {
-    fact(facts, "State", s.state.message);
+    fact(facts, t("overview.fact_state"), stateMessage(s.state));
   }
-  if (s.pass) fact(facts, "Proxy pass", `${s.pass.accepting ? "valid" : "not accepting"}, renews before ${formatTime(s.pass.proxy_pass_expires_at)}`);
-  fact(facts, "Data folder", s.data_dir, true);
+  if (s.pass) fact(facts, t("overview.fact_proxy_pass"), t(s.pass.accepting ? "overview.fact_pass_valid" : "overview.fact_pass_invalid", { time: formatTime(s.pass.proxy_pass_expires_at) }));
+  fact(facts, t("overview.fact_data_folder"), s.data_dir, true);
 
   renderNotices(s.notices);
   renderTest(test);
@@ -1100,9 +1216,9 @@ function renderStatus() {
 // Each one shows the latest destinations and can be closed on its own;
 // closing hides it until the next refusal of the same kind.
 const NOTICE_TEXT = {
-  port: (n) => [`Mozilla's proxy refused port ${n.detail}`, "It connects to ports 80, 443, 8080, and 8443 only; sites on other ports do not open through it.", "help-ports"],
-  command: (n) => [`An application asked for ${n.detail}`, "This type of connection isn't supported by the VPN.", "help-udp"],
-  loop: () => ["This program's own connections come back to it", "Another program sends this program's traffic into its proxy, so nothing connects: in PassWall2, turn Localhost Proxy off.", "help-loop"],
+  port: (n) => [t("overview.notice_port_title", { detail: n.detail }), t("overview.notice_ports"), "help-ports"],
+  command: (n) => [t("overview.notice_command_title", { detail: n.detail }), t("overview.notice_unsupported"), "help-udp"],
+  loop: () => [t("overview.notice_loop_title"), t("overview.notice_loop"), "help-loop"],
 };
 
 function noticeKey(n) {
@@ -1131,9 +1247,9 @@ function renderNotices(notices) {
   box.hidden = shown.length === 0;
   box.replaceChildren(...shown.slice(0, 3).map((n) => {
     const [title, text, anchor] = NOTICE_TEXT[n.kind](n);
-    const times = n.count > 1 ? `${n.count} times, last ${relative(n.last)}` : relative(n.last);
+    const times = n.count > 1 ? t("overview.notice_times", { count: n.count, time: relative(n.last) }) : relative(n.last);
     const hosts = n.hosts && n.hosts.length ? el("div", { class: "notice-hosts" },
-      el("span", { class: "muted", text: n.hosts.length > 1 ? "Destinations: " : "Destination: " }),
+      el("span", { class: "muted", text: n.hosts.length > 1 ? t("overview.notice_destinations") : t("overview.notice_destination") }),
       ...n.hosts.map((h) => el("code", { text: n.kind === "port" ? hostPort(h, n.detail) : h }))) : null;
     return el("div", { class: "notice" },
       icon("alert"),
@@ -1141,8 +1257,8 @@ function renderNotices(notices) {
         el("div", {}, el("strong", { text: title }), el("span", { class: "muted", text: ` · ${times}` })),
         hosts,
         el("div", { class: "muted" }, text + " ",
-          el("a", { href: "#help", onclick: (event) => { event.preventDefault(); openHelp(anchor); }, text: "Help" }))),
-      el("button", { type: "button", class: "btn ghost icon sm notice-close", title: "Hide", "aria-label": "Hide this note", onclick: () => closeNotice(n) },
+          el("a", { href: "#help", onclick: (event) => { event.preventDefault(); openHelp(anchor); }, text: t("nav.help") }))),
+      el("button", { type: "button", class: "btn ghost icon sm notice-close", title: t("common.hide"), "aria-label": t("overview.notice_hide"), onclick: () => closeNotice(n) },
         el("span", { text: "×" })));
   }));
 }
@@ -1180,7 +1296,7 @@ async function renderHelp() {
   // The password stays out of sight; the copied link has it.
   $("#help-socks-link").textContent = proxy.password ? `socks://…@${address}#Arman VPN` : `socks://${userinfo}@${address}#Arman VPN`;
   $("#help-copy-addr").onclick = () => copyText(address);
-  $("#help-copy-link").onclick = () => copyText(link, "the link");
+  $("#help-copy-link").onclick = () => copyText(link, t("help.copy_link_label"));
 }
 
 function base64(text) {
@@ -1212,8 +1328,8 @@ function renderSpeed(traffic) {
   const direct = traffic.direct_down + traffic.direct_up;
   const sub = $("#kpi-speed-sub");
   sub.replaceChildren(el("span", { class: "speed-up", text: `↑ ${formatRate(traffic.up_rate)}` }), ` · ${total}`);
-  sub.title = `Since the proxy started: ${formatBytes(traffic.down)} down and ${formatBytes(traffic.up)} up through Mozilla` +
-    (direct ? `, ${formatBytes(traffic.direct_down)} down and ${formatBytes(traffic.direct_up)} up directly (routing)` : "");
+  sub.title = t("overview.traffic_title", { down: formatBytes(traffic.down), up: formatBytes(traffic.up) }) +
+    (direct ? t("overview.traffic_direct", { down: formatBytes(traffic.direct_down), up: formatBytes(traffic.direct_up) }) : "");
 }
 
 function formatBytes(bytes) {
@@ -1237,7 +1353,7 @@ function renderTest(result) {
   if (!result) return;
   box.replaceChildren();
   if (!result.ok) {
-    box.append(el("div", { class: "test-head" }, el("span", { class: "chip bad", text: "Failed" })), el("p", { class: "muted", text: result.error }));
+    box.append(el("div", { class: "test-head" }, el("span", { class: "chip bad", text: t("overview.test_failed") })), el("p", { class: "muted", text: localizeError(result.error) }));
     return;
   }
   const total = Math.max(1, result.total_ms);
@@ -1256,11 +1372,11 @@ function renderTest(result) {
       el("span", { class: "chip ok", text: `HTTP ${result.http_status}` })),
     el("div", { class: "timeline" }, segment("t-tunnel", tunnel), segment("t-tls", tls), segment("t-first", response)),
     el("div", { class: "legend" },
-      stage("t-tunnel", "Tunnel", tunnel, "Opening the tunnel through Mozilla's proxy server"),
-      stage("t-tls", "TLS", tls, "The encrypted handshake with the test site"),
-      stage("t-first", "Response", response, "From sending the request to the first byte of the answer")),
+      stage("t-tunnel", t("overview.test_stage_tunnel"), tunnel, t("overview.test_stage_tunnel_hint")),
+      stage("t-tls", t("overview.test_stage_tls"), tls, t("overview.test_stage_tls_hint")),
+      stage("t-first", t("overview.test_stage_response"), response, t("overview.test_stage_response_hint"))),
     result.exit_ipv4 || result.exit_ipv6 ? ipBox(result.exit_ipv4, result.exit_ipv6, result.exit_country, result.exit_city, result.exit_network) : null,
-    result.exit_error ? el("p", { class: "muted small", text: `Public IP check: ${result.exit_error}` }) : null,
+    result.exit_error ? el("p", { class: "muted small", text: t("overview.test_exit_error", { error: result.exit_error }) }) : null,
   ].filter(Boolean));
 }
 
@@ -1268,9 +1384,9 @@ $("#run-test").addEventListener("click", async (event) => {
   const node = event.currentTarget;
   state.testing = true;
   try {
-    const result = await busy(node, "Testing…", () => api("POST", "/api/test"));
+    const result = await busy(node, t("common.testing"), () => api("POST", "/api/test"));
     renderTest(result);
-    toast(result.ok ? `Connection OK in ${result.total_ms} ms` : "Connection test failed", !result.ok);
+    toast(result.ok ? t("overview.test_ok", { ms: result.total_ms }) : t("overview.test_failed_toast"), !result.ok);
     loadStatus().catch(reportError);
   } catch (error) {
     reportError(error);
@@ -1285,7 +1401,7 @@ $("#power").addEventListener("click", async () => {
   const on = Boolean(state.status && state.status.state.phase === "off");
   try {
     await api("POST", "/api/power", { on });
-    toast(on ? "Turning the proxy on" : "Proxy turned off");
+    toast(on ? t("overview.turning_on") : t("overview.turned_off_toast"));
     setTimeout(() => loadStatus().catch(reportError), 800);
   } catch (error) { reportError(error); }
 });
@@ -1293,7 +1409,7 @@ $("#power").addEventListener("click", async () => {
 $("#restart-proxy").addEventListener("click", async () => {
   try {
     await api("POST", "/api/proxy/restart");
-    toast("Restarting the proxy");
+    toast(t("overview.restarting"));
     setTimeout(() => loadStatus().catch(reportError), 800);
   } catch (error) { reportError(error); }
 });
@@ -1310,9 +1426,9 @@ async function loadAccounts() {
 function renderAccounts() {
   const list = $("#account-list");
   list.replaceChildren();
-  $("#accounts-hint").textContent = `Accounts are used top to bottom. The next one takes over when the active account has used ${state.threshold}% of its quota.`;
+  $("#accounts-hint").textContent = t("accounts.hint", { threshold: state.threshold });
   if (state.accounts.length === 0) {
-    list.append(el("div", { class: "card empty" }, icon("accounts"), el("strong", { text: "No accounts yet" }), el("span", { text: "Use “Add account” to sign in with a Firefox Account." })));
+    list.append(el("div", { class: "card empty" }, icon("accounts"), el("strong", { text: t("accounts.empty_title") }), el("span", { text: t("accounts.empty_hint") })));
     return;
   }
   state.accounts.forEach((account, index) => {
@@ -1323,25 +1439,25 @@ function renderAccounts() {
     // the account does not get the VPN; waiting for a date does not.
     const refused = account.reason_code === "not_entitled";
     const meta = el("div", { class: "account-meta" },
-      account.active && status === "ready" ? el("span", { class: "chip active", text: "Active" }) : el("span", { class: "chip " + (refused && status !== "disabled" ? "bad" : status), text: statusLabel(account, status) }),
+      account.active && status === "ready" ? el("span", { class: "chip active", text: t("servers.active") }) : el("span", { class: "chip " + (refused && status !== "disabled" ? "bad" : status), text: statusLabel(account, status) }),
       account.email && account.email !== account.name ? el("span", { text: account.email }) : null,
-      account.retry_at && account.status !== "ready" && !refused ? el("span", { text: `until ${formatTime(account.retry_at)}` }) : null,
+      account.retry_at && account.status !== "ready" && !refused ? el("span", { text: t("accounts.until", { time: formatTime(account.retry_at) }) }) : null,
     );
     const reasonText = refused
-      ? "Mozilla refused this account. Sign in to it again; if it is refused again, Mozilla does not give this account the VPN (often one with a temporary email), so add another account."
-      : account.reason;
+      ? t("accounts.refused_msg")
+      : localizeError(account.reason || "");
     const reason = reasonText ? el("div", { class: "account-meta", text: reasonText }) : null;
     const actions = el("div", { class: "account-actions" },
-      button("", () => moveAccount(index, -1), { cls: "btn ghost icon sm", iconName: "up", title: "Move up", disabled: index === 0 }),
-      button("", () => moveAccount(index, 1), { cls: "btn ghost icon sm", iconName: "down", title: "Move down", disabled: index === state.accounts.length - 1 }),
+      button("", () => moveAccount(index, -1), { cls: "btn ghost icon sm", iconName: "up", title: t("accounts.move_up"), disabled: index === 0 }),
+      button("", () => moveAccount(index, 1), { cls: "btn ghost icon sm", iconName: "down", title: t("accounts.move_down"), disabled: index === state.accounts.length - 1 }),
       // An account that must sign in again cannot be used before that.
-      account.enabled && !account.active && account.status !== "reauth_required" && !refused ? button("Use now", () => accountAction(account, "activate", "Switching to this account")) : null,
-      button("", () => accountAction(account, "refresh", "Quota refreshed"), { cls: "btn ghost icon sm", iconName: "refresh", title: "Refresh quota" }),
-      account.status === "reauth_required" || refused ? button("Sign in again", () => signInAgain(account), { cls: "btn sm primary" }) : null,
-      button(account.enabled ? "Disable" : "Enable", () => setEnabled(account, !account.enabled)),
-      button("", () => removeAccount(account), { cls: "btn ghost icon sm danger", iconName: "trash", title: "Remove" }),
+      account.enabled && !account.active && account.status !== "reauth_required" && !refused ? button(t("accounts.use_now"), () => accountAction(account, "activate", t("accounts.switching"))) : null,
+      button("", () => accountAction(account, "refresh", t("accounts.quota_refreshed")), { cls: "btn ghost icon sm", iconName: "refresh", title: t("accounts.refresh_quota") }),
+      account.status === "reauth_required" || refused ? button(t("accounts.sign_in_again"), () => signInAgain(account), { cls: "btn sm primary" }) : null,
+      button(account.enabled ? t("accounts.disable") : t("accounts.enable"), () => setEnabled(account, !account.enabled)),
+      button("", () => removeAccount(account), { cls: "btn ghost icon sm danger", iconName: "trash", title: t("accounts.remove") }),
     );
-    const handle = el("div", { class: "position drag-handle", title: "Drag to change the order", text: String(account.position) });
+    const handle = el("div", { class: "position drag-handle", title: t("accounts.drag_order"), text: String(account.position) });
     const card = el("article", { class: "card account" + (account.enabled ? "" : " inactive") + (account.active ? " is-active" : ""), "data-id": account.id },
       handle,
       el("div", { class: "account-hero" },
@@ -1427,10 +1543,10 @@ async function setEnabled(account, enabled) {
 }
 
 async function removeAccount(account) {
-  if (!confirm(`Remove ${account.name}? Its stored credentials are deleted.`)) return;
+  if (!confirm(t("accounts.remove_confirm", { name: account.name }))) return;
   try {
     await api("DELETE", `/api/accounts/${encodeURIComponent(account.id)}`);
-    toast("Account removed");
+    toast(t("accounts.removed"));
     await loadAccounts();
   } catch (error) { reportError(error); }
 }
@@ -1460,28 +1576,28 @@ function currentMode() {
 
 function renderLocations() {
   if (!state.settings) {
-    $("#mode-title").textContent = "Loading…";
+    $("#mode-title").textContent = t("common.loading");
     return;
   }
   const mode = currentMode();
   const running = state.status && state.status.proxy;
   const currentCode = running ? (state.status.proxy.country_code || "").toUpperCase() : "";
   const titles = {
-    recommended: ["Auto (recommended)", "Mozilla picks the server, as Firefox does by default."],
-    fastest: ["Auto (fastest)", "The server with the lowest real delay is tested and chosen whenever the proxy starts."],
-    server: [`Custom server ${mode.value}`, "Set in Settings."],
+    recommended: [t("servers.auto_recommended"), t("servers.auto_recommended_hint")],
+    fastest: [t("servers.auto_fastest"), t("servers.auto_fastest_hint")],
+    server: [t("servers.custom_server", { server: mode.value }), t("servers.custom_server_hint")],
   };
   const match = state.locations.find((l) => mode.value && (l.code.toLowerCase() === mode.value.toLowerCase() || l.name.toLowerCase() === mode.value.toLowerCase()));
-  const [title, sub] = titles[mode.kind] || [`Manual: ${match ? match.name : mode.value}`, "The proxy always uses this server."];
+  const [title, sub] = titles[mode.kind] || [t("servers.manual_title", { name: match ? locationName(match) : mode.value }), t("servers.fixed_server_hint")];
   $("#mode-title").textContent = title;
-  $("#mode-sub").textContent = sub + (running ? ` Now: ${placeName(state.status.proxy)}.` : "");
+  $("#mode-sub").textContent = sub + (running ? " " + t("servers.now", { place: placeName(state.status.proxy) }) : "");
   $("#mode-recommended").classList.toggle("current", mode.kind === "recommended");
   $("#mode-fastest").classList.toggle("current", mode.kind === "fastest");
 
-  $("#serverlist-note").textContent = state.firefoxVersion ? `Server list as Firefox ${state.firefoxVersion} (the latest) sees it; updated automatically.` : "";
+  $("#serverlist-note").textContent = state.firefoxVersion ? t("servers.list_note", { version: state.firefoxVersion }) : "";
   $("#ping-note").textContent = state.pingedAt
-    ? `Real delay tested ${relative(state.pingedAt)}: the time to reach www.google.com through each server with the active account, so it covers the whole path to the exit. Test real delay checks every server.`
-    : "Test real delay to compare the servers. Each one is tested through the tunnel with the active account (the proxy must be running); this takes from a few seconds to a minute.";
+    ? t("servers.ping_tested_note", { time: relative(state.pingedAt) })
+    : t("servers.ping_note");
 
   const query = $("#location-search").value.trim().toLowerCase();
   // Every location is listed: Mozilla's servers accept every account on
@@ -1503,7 +1619,7 @@ function renderLocations() {
   const body = $("#location-table tbody");
   body.replaceChildren();
   if (rows.length === 0) {
-    body.append(el("tr", {}, el("td", { colspan: "4", class: "muted", text: state.locations.length ? "No location matches." : "The server list is not loaded yet." })));
+    body.append(el("tr", {}, el("td", { colspan: "4", class: "muted", text: state.locations.length ? t("servers.no_match") : t("servers.list_not_loaded") })));
     return;
   }
   let rank = 0;
@@ -1521,11 +1637,11 @@ function renderLocations() {
     } else {
       // A location that did not answer is grey, not red: nothing is broken
       // here; the reason is on hover.
-      latency = el("span", { class: "muted small", text: loc.ping_error ? "No answer" : "not tested", title: loc.ping_error || "" });
+      latency = el("span", { class: "muted small", text: loc.ping_error ? t("servers.no_answer") : t("servers.not_tested"), title: localizeError(loc.ping_error || "") });
     }
     const action = isCurrent
-      ? el("span", { class: "chip active", text: "Active" })
-      : button("Use", () => chooseLocation(loc.code, locationName(loc)));
+      ? el("span", { class: "chip active", text: t("servers.active") })
+      : button(t("servers.use"), () => chooseLocation(loc.code, locationName(loc)));
     body.append(el("tr", { class: isCurrent ? "current" : "" },
       el("td", {}, el("div", { class: "loc" }, flag(loc.code, loc.recommended), el("div", { class: "loc-name", text: locationName(loc) }))),
       el("td", { class: "hide-sm mono muted", text: loc.server || "" }),
@@ -1538,7 +1654,7 @@ function renderLocations() {
 async function chooseLocation(country, label) {
   try {
     await api("POST", "/api/location", { country });
-    toast(`Server set: ${label}. The proxy restarts.`);
+    toast(t("servers.set_toast", { label }));
     state.settings = null;
     await loadLocations();
     setTimeout(() => loadStatus().then(renderLocations).catch(reportError), 1500);
@@ -1548,17 +1664,17 @@ async function chooseLocation(country, label) {
 $("#measure").addEventListener("click", async (event) => {
   const node = event.currentTarget;
   const codes = state.locations.map((l) => l.code);
-  if (codes.length === 0) { toast("No location to test", true); return; }
+  if (codes.length === 0) { toast(t("servers.none_to_test"), true); return; }
   try {
-    const result = await busy(node, `Testing ${codes.length}…`, () => api("POST", "/api/locations/ping", { codes }));
+    const result = await busy(node, t("servers.testing_count", { count: codes.length }), () => api("POST", "/api/locations/ping", { codes }));
     const answered = (result.locations || []).filter((l) => l.ping_ms);
     await loadLocations();
-    toast(answered.length ? `${answered.length} of ${codes.length} answered; fastest: ${locationName(answered[0])} (${answered[0].ping_ms} ms)` : "No location answered", answered.length === 0);
+    toast(answered.length ? t("servers.answered_summary", { answered: answered.length, total: codes.length, label: locationName(answered[0]), ms: answered[0].ping_ms }) : t("servers.none_answered"), answered.length === 0);
   } catch (error) { reportError(error); }
 });
 
-$("#mode-recommended").addEventListener("click", () => chooseLocation("", "Auto (recommended)"));
-$("#mode-fastest").addEventListener("click", () => chooseLocation("fastest", "Auto (fastest)"));
+$("#mode-recommended").addEventListener("click", () => chooseLocation("", t("servers.auto_recommended")));
+$("#mode-fastest").addEventListener("click", () => chooseLocation("fastest", t("servers.auto_fastest")));
 $("#location-search").addEventListener("input", () => renderLocations());
 for (const seg of document.querySelectorAll(".seg[data-sort]")) {
   seg.addEventListener("click", () => {
@@ -1571,10 +1687,10 @@ for (const seg of document.querySelectorAll(".seg[data-sort]")) {
 // --------------------------------------------------------------- sign-in
 
 const STEP_INPUT = {
-  need_email_code: "Verification code",
-  need_totp: "Authenticator code",
-  need_unblock_code: "Unblock code",
-  need_captcha: "Characters in the image",
+  need_email_code: "signin.need_email_code",
+  need_totp: "signin.need_totp",
+  need_unblock_code: "signin.need_unblock_code",
+  need_captcha: "signin.need_captcha",
 };
 
 // signInAgain re-signs an account with its stored password, so the dialog
@@ -1614,10 +1730,10 @@ function openSignIn(email = "") {
   state.signin = null;
   showSignInStart(true);
   $("#signin-error").textContent = "";
-  $("#signin-submit").textContent = "Sign in";
+  $("#signin-submit").textContent = t("login.sign_in");
   $("#signin-submit").hidden = false;
   $("#signin-submit").disabled = false;
-  $("#signin-cancel").textContent = "Cancel";
+  $("#signin-cancel").textContent = t("common.cancel");
   $("#signin-warning").hidden = !(state.status && state.status.dashboard.plaintext_over_network && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
   hideSecrets(dialog);
   dialog.showModal();
@@ -1633,7 +1749,7 @@ function renderSignIn(view) {
   const submit = $("#signin-submit");
   const form = $("#signin-form");
   // What went wrong shows apart from the instruction, in red.
-  $("#signin-error").textContent = view.step === "working" ? "" : view.error || "";
+  $("#signin-error").textContent = view.step === "working" ? "" : localizeError(view.error || "");
   message.style.display = "";
   captcha.hidden = true;
   label.hidden = true;
@@ -1642,17 +1758,17 @@ function renderSignIn(view) {
 
   switch (view.step) {
     case "working":
-      message.replaceChildren(el("span", { class: "spinner" }), el("span", { text: view.message || "Working…" }));
+      message.replaceChildren(el("span", { class: "spinner" }), el("span", { text: localizeError(view.message || "") || t("common.working") }));
       submit.hidden = true;
       break;
     case "need_email_link":
-      message.textContent = view.message;
-      submit.textContent = "I opened the link";
+      message.textContent = localizeError(view.message || "");
+      submit.textContent = t("signin.opened_link");
       break;
     case "done":
-      message.replaceChildren(el("span", { class: "chip ok", text: "Added" }), el("span", { text: "The account joins the rotation at the end of the list." }));
+      message.replaceChildren(el("span", { class: "chip ok", text: t("signin.added") }), el("span", { text: t("signin.joins_rotation") }));
       submit.hidden = true;
-      $("#signin-cancel").textContent = "Close";
+      $("#signin-cancel").textContent = t("common.close");
       loadAccounts().catch(reportError);
       loadStatus().catch(reportError);
       break;
@@ -1662,33 +1778,33 @@ function renderSignIn(view) {
       // browser sign-in, moved over by its data folder.
       if (view.error_code === "blocked") {
         message.replaceChildren(
-          el("span", { text: "Tip: sign in with the browser in the Arman VPN app, then copy that device's data folder to this machine." }),
+          el("span", { text: t("signin.tip_browser") }),
           el("a", {
             class: "btn primary",
             style: "margin-top:10px; width:fit-content",
             href: "https://github.com/armanlife/arman-vpn-client/blob/main/docs/BROWSER-SIGNIN.md",
             target: "_blank",
             rel: "noreferrer",
-            text: "How to do it",
+            text: t("signin.how_to"),
           }),
         );
         message.style.display = "grid";
       } else {
-        message.textContent = view.message;
+        message.textContent = localizeError(view.message || "");
       }
-      submit.textContent = "Try again";
+      submit.textContent = t("common.try_again");
       break;
     default:
       if (STEP_INPUT[view.step]) {
-        message.textContent = view.message;
-        $("#signin-input-caption").textContent = STEP_INPUT[view.step];
+        message.textContent = localizeError(view.message || "");
+        $("#signin-input-caption").textContent = t(STEP_INPUT[view.step]);
         label.hidden = false;
         form.value.value = "";
         if (view.step === "need_captcha" && view.captcha && view.captcha.startsWith("data:image/")) {
           captcha.src = view.captcha;
           captcha.hidden = false;
         }
-        submit.textContent = "Continue";
+        submit.textContent = t("common.continue");
         setTimeout(() => form.value.focus(), 0);
       }
   }
@@ -1722,7 +1838,7 @@ async function saveBackup() {
     if (!response.ok) {
       let data = null;
       try { data = await response.json(); } catch { /* empty body */ }
-      throw new ApiError(response.status, (data && data.error) || response.statusText);
+      throw new ApiError(response.status, localizeError((data && data.error) || response.statusText));
     }
     const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") || "")?.[1] || "Arman-VPN-backup.zip";
     const url = URL.createObjectURL(await response.blob());
@@ -1731,7 +1847,7 @@ async function saveBackup() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    toast(`Saved ${name}`);
+    toast(t("accounts.backup_saved", { name }));
   } catch (error) {
     toast(error.message, true);
   }
@@ -1748,11 +1864,11 @@ async function importBackup(file) {
   try {
     const data = base64(await file.arrayBuffer());
     const contents = await api("POST", "/api/backup/inspect", { data });
-    const lines = contents.accounts.map((a) => `• ${a.email}${a.exists ? " (already added: it takes the file's sign-in)" : ""}`);
-    if (!confirm(`Add these accounts?\n\n${lines.join("\n")}`)) return;
+    const lines = contents.accounts.map((a) => `• ${a.email}${a.exists ? t("accounts.import_exists") : ""}`);
+    if (!confirm(t("accounts.import_confirm", { lines: lines.join("\n") }))) return;
     const done = await api("POST", "/api/backup/import", { data });
     const count = done.added + done.updated;
-    toast(count === 1 ? "1 account added" : `${count} accounts added`);
+    toast(count === 1 ? t("accounts.added_one") : t("accounts.added_many", { count }));
     await loadAccounts();
   } catch (error) {
     toast(error.message, true);
@@ -1833,8 +1949,8 @@ function logVisible(entry) {
 function logRow(entry, short = false) {
   const time = new Date(entry.time);
   const stamp = short
-    ? time.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
-    : time.toLocaleString(undefined, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    ? time.toLocaleTimeString(lang === "zh" ? "zh-CN" : "en", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+    : time.toLocaleString(lang === "zh" ? "zh-CN" : "en", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
   return el("div", { class: "log-row", title: short ? entry.message : undefined },
     el("span", { class: "log-time", text: stamp }),
     el("span", { class: "log-level " + entry.level, text: entry.level }),
@@ -1850,7 +1966,7 @@ function renderLogs(scroll = false) {
 function renderRecentLog() {
   const recent = state.logs.filter((e) => e.level !== "DEBUG").slice(-8);
   const box = $("#recent-log");
-  box.replaceChildren(...(recent.length ? recent.map((entry) => logRow(entry, true)) : [el("p", { class: "muted", text: "No activity yet." })]));
+  box.replaceChildren(...(recent.length ? recent.map((entry) => logRow(entry, true)) : [el("p", { class: "muted", text: t("overview.no_activity") })]));
 }
 
 async function startLogs() {
@@ -1883,11 +1999,11 @@ $("#log-clear").addEventListener("click", () => { state.logs = []; renderLogs();
 // ----------------------------------------------------------- connections
 
 const ROUTES = {
-  vpn: ["Proxy", "ok"],
-  direct: ["Direct", "accent"],
-  blocked: ["Blocked", ""],
-  port: ["Port refused", "warn"],
-  failed: ["Failed", "bad"],
+  vpn: ["overview.proxy", "ok"],
+  direct: ["logs.route_direct", "accent"],
+  blocked: ["logs.route_blocked", ""],
+  port: ["logs.route_port_refused", "warn"],
+  failed: ["overview.test_failed", "bad"],
 };
 
 // The Logs page's second tab: the proxy's connections, read once a second
@@ -1930,16 +2046,16 @@ function renderConnections() {
   const listed = state.conns.filter((c) => c.id > state.connsClearedAfter);
   const shown = listed.filter((c) => !query || c.target.toLowerCase().includes(query) || (c.client || "").toLowerCase().includes(query));
   const now = Date.now();
-  $("#conn-open").textContent = `${listed.filter((c) => !c.end).length} open`;
+  $("#conn-open").textContent = t("logs.open_count", { count: listed.filter((c) => !c.end).length });
   $("#conn-empty").hidden = shown.length > 0;
   $("#conn-rows").replaceChildren(...shown.map((c) => {
     const start = new Date(c.start);
     const [label, kind] = ROUTES[c.route] || ["…", ""];
     const end = c.end ? new Date(c.end).getTime() : now;
     return el("tr", { class: c.end ? "closed" : "" },
-      el("td", { text: start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) }),
+      el("td", { text: start.toLocaleTimeString(lang === "zh" ? "zh-CN" : "en", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) }),
       el("td", { class: "dest", text: c.target, title: c.client }),
-      el("td", {}, el("span", { class: "chip " + kind, text: label })),
+      el("td", {}, el("span", { class: "chip " + kind, text: label === "…" ? label : t(label) })),
       el("td", { text: (c.network || "").toUpperCase() }),
       el("td", { class: "hide-sm", text: `↑ ${formatBytes(c.up)}  ↓ ${formatBytes(c.down)}` }),
       el("td", { class: "hide-sm" }, c.end ? "" : el("span", { class: "open-dot" }), connDuration(end - start.getTime())));
@@ -2003,21 +2119,21 @@ $("#dns-test").addEventListener("click", async (event) => {
   const servers = dnsServersFromForm();
   const box = $("#dns-test-result");
   try {
-    const data = await busy(event.currentTarget, "Testing…", () => api("POST", "/api/dns/test", { servers }));
+    const data = await busy(event.currentTarget, t("common.testing"), () => api("POST", "/api/dns/test", { servers }));
     const system = servers.length === 0;
-    const head = el("tr", {}, el("th", { text: "Name" }), system ? null : el("th", { text: "Selected DNS" }), el("th", { text: "System DNS" }), el("th", { text: "" }));
+    const head = el("tr", {}, el("th", { text: t("servers.sort_name") }), system ? null : el("th", { text: t("settings.dns_col_selected") }), el("th", { text: t("settings.dns_system") }), el("th", { text: "" }));
     const rows = data.results.map((r) => el("tr", {},
-      el("td", {}, el("div", { text: r.host }), el("div", { class: "ms", text: r.role })),
-      system ? null : dnsAnswer(r.addrs, r.error, r.ms, r.source),
-      dnsAnswer(r.system_addrs, r.system_error, r.system_ms),
+      el("td", {}, el("div", { text: r.host }), el("div", { class: "ms", text: localizeError(r.role) })),
+      system ? null : dnsAnswer(r.addrs, r.error && localizeError(r.error), r.ms, r.source),
+      dnsAnswer(r.system_addrs, r.system_error && localizeError(r.system_error), r.system_ms),
       el("td", {}, r.filtered
-        ? el("span", { class: "chip warn", title: "The network answered with a filtering address: its DNS is tampered with", text: "Filtered" })
+        ? el("span", { class: "chip warn", title: t("settings.dns_filtered_title"), text: t("settings.dns_filtered") })
         : null)));
     box.replaceChildren(el("table", { class: "dns-results" }, el("thead", {}, head), el("tbody", {}, rows)));
     const failed = data.results.filter((r) => (system ? r.system_error : r.error)).length;
     const filtered = data.results.filter((r) => r.filtered).length;
-    toast(failed ? `${failed} of ${data.results.length} names failed`
-      : filtered ? `Every name resolved; the network's DNS is filtered for ${filtered}` : "Every name resolved", failed > 0);
+    toast(failed ? t("settings.dns_failed_summary", { failed, total: data.results.length })
+      : filtered ? t("settings.dns_filtered_summary", { count: filtered }) : t("settings.dns_ok_summary"), failed > 0);
   } catch (error) {
     reportError(error);
   }
@@ -2033,7 +2149,7 @@ async function runRelayTest() {
   const log = $("#relay-test-log");
   const summary = $("#relay-test-state");
   log.textContent = "";
-  summary.textContent = "Testing…";
+  summary.textContent = t("common.testing");
   $("#relay-test-retry").disabled = true;
   let completed = false;
   const consume = (line) => {
@@ -2042,11 +2158,11 @@ async function runRelayTest() {
     const event = JSON.parse(line);
     if (event.type === "step") {
       const s = event.step;
-      log.textContent += `${(s.elapsed_ms / 1000).toFixed(2)}s  ${s.status.toUpperCase()}  [${s.stage}${s.code ? ": " + s.code : ""}] ${s.detail}\n`;
+      log.textContent += `${(s.elapsed_ms / 1000).toFixed(2)}s  ${relayWord("status", s.status)}  [${relayWord("stage", s.stage)}${s.code ? ": " + s.code : ""}] ${localizeError(s.detail)}\n`;
       log.scrollTop = log.scrollHeight;
     } else if (event.type === "result") {
       completed = true;
-      summary.textContent = event.result.ok ? "Relay is ready" : "Relay health could not be confirmed";
+      summary.textContent = event.result.ok ? t("settings.relay_test_ready") : t("settings.relay_test_unconfirmed");
     }
   };
   try {
@@ -2055,7 +2171,7 @@ async function runRelayTest() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: relayTestAddress, stream: true }),
     });
-    if (!response.ok) throw new ApiError(response.status, `Relay diagnostics API returned HTTP ${response.status}.`);
+    if (!response.ok) throw new ApiError(response.status, t("settings.relay_diag_http", { status: response.status }));
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let pending = "";
     while (true) {
@@ -2067,12 +2183,12 @@ async function runRelayTest() {
       for (const line of lines) consume(line);
     }
     if (pending.trim()) consume(pending);
-    if (!completed) throw new Error("The test ended before a complete result was received.");
+    if (!completed) throw new Error(t("settings.relay_test_incomplete"));
   } catch (error) {
     if (!abort.signal.aborted) {
-      summary.textContent = "Relay health could not be confirmed";
+      summary.textContent = t("settings.relay_test_unconfirmed");
       // Input addresses and server-supplied bodies never become diagnostics.
-      log.textContent += "ERROR  " + (error instanceof ApiError ? error.message : "The relay diagnostic connection ended unexpectedly.") + "\n";
+      log.textContent += (lang === "zh" ? "错误  " : "ERROR  ") + (error instanceof ApiError ? error.message : t("settings.relay_test_ended")) + "\n";
     }
   } finally {
     if (relayTestAbort === abort) $("#relay-test-retry").disabled = false;
@@ -2085,7 +2201,7 @@ $("#relay-test").addEventListener("click", () => {
   runRelayTest();
 });
 $("#relay-test-retry").addEventListener("click", runRelayTest);
-$("#relay-test-copy").addEventListener("click", () => copyText($("#relay-test-log").textContent, "Relay health report"));
+$("#relay-test-copy").addEventListener("click", () => copyText($("#relay-test-log").textContent, t("settings.relay_report_label")));
 $("#relay-test-close").addEventListener("click", () => $("#relay-test-dialog").close());
 $("#relay-test-dialog").addEventListener("close", () => relayTestAbort?.abort());
 
@@ -2136,10 +2252,10 @@ async function loadSettings() {
   const folder = (label, path) => el("div", { class: "folder" },
     el("span", { class: "set-ic" }, icon("folder")),
     el("span", { class: "folder-text" }, el("span", { class: "folder-label", text: label }), el("code", { text: path })),
-    el("button", { type: "button", class: "btn icon sm ghost", title: `Copy the ${label.toLowerCase()}`, "aria-label": `Copy the ${label.toLowerCase()}`, onclick: () => copyText(path, label.toLowerCase()) }, icon("copy")));
+    el("button", { type: "button", class: "btn icon sm ghost", title: t("settings.copy_folder", { label: label.toLowerCase() }), "aria-label": t("settings.copy_folder", { label: label.toLowerCase() }), onclick: () => copyText(path, label.toLowerCase()) }, icon("copy")));
   $("#data-dir").replaceChildren(...[
-    settings.program_dir ? folder("Program folder", settings.program_dir) : null,
-    folder("Data folder", settings.data_dir),
+    settings.program_dir ? folder(t("settings.program_folder"), settings.program_dir) : null,
+    folder(t("overview.fact_data_folder"), settings.data_dir),
   ].filter(Boolean));
   $("#settings-error").textContent = "";
   state.settingsSnapshot = JSON.stringify(collectSettings().config);
@@ -2153,7 +2269,7 @@ function fillListen(prefix, listen) {
   const select = $(`#${prefix}-host`);
   for (const option of select.querySelectorAll("option[data-custom]")) option.remove();
   if (![...select.options].some((o) => o.value === host)) {
-    select.append(el("option", { value: host, "data-custom": "", text: host ? `${host} (from config.json)` : "All addresses (from config.json)" }));
+    select.append(el("option", { value: host, "data-custom": "", text: host ? t("settings.from_config", { host }) : t("settings.all_addresses_from_config") }));
   }
   select.value = host;
   $(`#${prefix}-port`).value = port;
@@ -2241,14 +2357,14 @@ $("#settings-discard").addEventListener("click", () => loadSettings().catch(repo
 function renderLocationSelect(proxy) {
   const select = $("#location-select");
   select.replaceChildren(
-    el("option", { value: "", text: "Auto (recommended)" }),
-    el("option", { value: "fastest", text: "Auto (fastest: lowest real delay at each start)" }),
+    el("option", { value: "", text: t("servers.auto_recommended") }),
+    el("option", { value: "fastest", text: t("settings.location_fastest_option") }),
   );
   for (const loc of state.locations) {
     if (loc.recommended) continue;
     select.append(el("option", { value: loc.code, text: `${loc.name} (${loc.code})${loc.ping_ms ? ` — ${loc.ping_ms} ms` : ""}` }));
   }
-  select.append(el("option", { value: "__server__", text: "Custom server…" }));
+  select.append(el("option", { value: "__server__", text: t("settings.custom_server_option") }));
   let value = "";
   if (proxy.server) value = "__server__";
   else if (proxy.country) {
@@ -2303,17 +2419,17 @@ $("#settings-form").addEventListener("submit", async (event) => {
   const loginChanged = Boolean(password) || config.dashboard.username !== state.settings.config.dashboard.username;
   $("#settings-error").textContent = "";
   if (!config.proxy.username !== !config.proxy.password) {
-    $("#settings-error").textContent = "Set both the proxy username and password, or leave both empty.";
+    $("#settings-error").textContent = t("settings.proxy_login_both");
     return;
   }
   try {
     const result = await api("PUT", "/api/settings", { config, dashboard_password: password ? password : null });
     if (loginChanged) { toast(t("settings.login_changed")); showLogin(); return; }
-    toast(result.proxy_restarted ? "Saved. The proxy restarts with the new settings." : "Settings saved");
+    toast(result.proxy_restarted ? t("settings.saved_restart") : t("settings.saved"));
     if (result.dashboard_moved) {
       const [host, port] = splitHostPort(config.dashboard.listen);
       const target = `${window.location.protocol}//${host === "0.0.0.0" || host === "" || host === "::" ? window.location.hostname : host}:${port}/app/`;
-      toast(`The dashboard moved to ${target}`);
+      toast(t("settings.dashboard_moved", { target }));
       setTimeout(() => { window.location.href = target; }, 1500);
       return;
     }

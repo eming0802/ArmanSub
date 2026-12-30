@@ -1106,6 +1106,23 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	default:
 		return settingsChange{}, errors.New("set a password for the dashboard username")
 	}
+	// Credential linkage (custom): changing the dashboard username or
+	// password syncs the proxy (SOCKS5) credentials to the same values,
+	// so the region egress auth and the routing layer stay aligned with
+	// the panel login. A username-only change keeps the proxy password:
+	// it already equals the (unchanged) dashboard password once aligned,
+	// and the dashboard password itself is only stored as a hash.
+	dashboardCredsChanged := next.Dashboard.Username != "" &&
+		(next.Dashboard.Username != prev.Dashboard.Username ||
+			(newPassword != nil && *newPassword != ""))
+	if dashboardCredsChanged {
+		next.Proxy.Username = next.Dashboard.Username
+		if newPassword != nil && *newPassword != "" {
+			next.Proxy.Password = *newPassword
+		} else {
+			next.Proxy.Password = prev.Proxy.Password
+		}
+	}
 	if !d.privateDashboard && dashboardExposedWithoutLogin(next) {
 		return settingsChange{}, errors.New("set a dashboard username and password before opening the dashboard to other devices")
 	}
@@ -1154,6 +1171,12 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 		// Applied live: new connections take the new route.
 		d.applyRouting(next.Routing)
 		d.wakeRouting()
+	}
+	if next.Proxy.Username != prev.Proxy.Username || next.Proxy.Password != prev.Proxy.Password {
+		d.refreshRegionAuth(next.Proxy.Username, next.Proxy.Password)
+		if err := syncSingBoxCredentials(next.Proxy.Username, next.Proxy.Password); err != nil {
+			logx.Warn("syncing sing-box credentials failed: %v", err)
+		}
 	}
 	if change.restartEngine {
 		if next.Proxy.Country != prev.Proxy.Country || next.Proxy.Server != prev.Proxy.Server {
