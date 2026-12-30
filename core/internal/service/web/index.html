@@ -320,7 +320,6 @@
               <a href="#set-local"><svg><use href="#i-ethernet"/></svg><span data-i18n="settings.nav_local_proxy">Local proxy</span></a>
               <a href="#set-dns"><svg><use href="#i-dns"/></svg><span data-i18n="settings.nav_dns">DNS</span></a>
               <a href="#set-accounts"><svg><use href="#i-accounts"/></svg><span data-i18n="nav.accounts">Accounts</span></a>
-              <a href="#set-blocked"><svg><use href="#i-lock"/></svg><span data-i18n="settings.nav_blocked">If Mozilla is blocked</span></a>
               <a href="#set-fragment"><svg><use href="#i-cut"/></svg><span data-i18n="settings.nav_fragment">TLS fragmentation</span></a>
               <a href="#set-advanced"><svg><use href="#i-tune"/></svg><span data-i18n="settings.nav_advanced">Advanced</span></a>
             </nav>
@@ -482,31 +481,6 @@
                 </div>
               </fieldset>
 
-              <fieldset class="card" id="set-blocked">
-                <legend><svg><use href="#i-lock"/></svg><span data-i18n="settings.nav_blocked">If Mozilla is blocked</span></legend>
-                <div class="set-list">
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-swap"/></svg></span>
-                    <span class="set-text"><label for="f-shared-relay-on" data-i18n="settings.relay_shared">Shared relay</label><small data-i18n="settings.relay_shared_hint">Use the app's shared relays if Mozilla blocks your region. An enabled personal relay takes priority.</small></span>
-                    <span class="set-ctl"><label class="switch"><input type="checkbox" id="f-shared-relay-on" name="network.shared_relay_enabled"><span></span></label></span>
-                  </div>
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-swap"/></svg></span>
-                    <span class="set-text"><label for="f-relay-on" data-i18n="settings.relay_personal">Personal relay</label><small data-i18n="settings.relay_personal_hint">Turning this off keeps your address and does not disable shared relays.</small></span>
-                    <span class="set-ctl"><label class="switch"><input type="checkbox" id="f-relay-on" name="network.api_relay_enabled"><span></span></label></span>
-                  </div>
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-swap"/></svg></span>
-                    <span class="set-text"><label for="f-relay" data-i18n="settings.relay_server">Relay server</label><small data-i18n-html="settings.relay_server_hint">Your own Cloudflare Worker, or relay.php on your own host.<br>Used only when Mozilla doesn't answer directly: the sign-in, accounts, and server list go through it, not the VPN traffic.</small></span>
-                    <span class="set-ctl"><input id="f-relay" name="network.api_relay" spellcheck="false" placeholder="https://relay.NAME.workers.dev/?secret=…"></span>
-                  </div>
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-gauge"/></svg></span>
-                    <span class="set-text"><span data-i18n="settings.relay_health">Relay health</span><small data-i18n="settings.relay_health_hint">Test the entered address without saving it or enabling the relay.</small></span>
-                    <span class="set-ctl"><button type="button" class="btn" id="relay-test" data-i18n="settings.relay_test_btn">Test relay health</button></span>
-                  </div>
-                </div>
-              </fieldset>
 
               <fieldset class="card" id="set-fragment">
                 <legend><svg><use href="#i-cut"/></svg><span data-i18n="settings.nav_fragment">TLS fragmentation</span></legend>
@@ -658,19 +632,6 @@
     </form>
   </dialog>
 
-  <dialog id="relay-test-dialog" aria-labelledby="relay-test-title">
-    <div class="dialog-body">
-      <h2 id="relay-test-title" data-i18n="settings.relay_test_title">Relay health test</h2>
-      <p class="muted small" data-i18n="settings.relay_test_hint">Checks only the relay. No Mozilla request or account information is sent.</p>
-      <p id="relay-test-state" role="status" data-i18n="common.testing">Testing…</p>
-      <pre id="relay-test-log" dir="ltr" aria-live="polite"></pre>
-      <div class="dialog-actions">
-        <button type="button" class="btn" id="relay-test-copy" data-i18n="settings.relay_copy_report">Copy report</button>
-        <button type="button" class="btn" id="relay-test-retry" data-i18n="common.retry">Retry</button>
-        <button type="button" class="btn primary" id="relay-test-close" data-i18n="common.close">Close</button>
-      </div>
-    </div>
-  </dialog>
   <div id="toast" class="toast" hidden></div>
 </body>
 </html>
