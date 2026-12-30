@@ -124,8 +124,8 @@ func (d *Daemon) serveRegion(eg *regionEgress) {
 	opener := &lazyRegionOpener{d: d, eg: eg}
 	routed := proxy.NewRoutedOpener(opener)
 	eg.routed = routed
-	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, 256)
 	cfg := d.config()
+	socks := proxy.NewSOCKSServer(routed, config.HandshakeTimeout, config.IdleTimeout, cfg.Proxy.MaxConnections)
 	socks.SetAuth(cfg.Proxy.Username, cfg.Proxy.Password)
 	eg.socks = socks
 	socks.Notices = d.notices
@@ -169,7 +169,7 @@ func (o *lazyRegionOpener) controller(ctx context.Context) (*proxy.Controller, e
 		Auth:           auth,
 		Pass:           pass,
 		Transports:     proxy.TransportOrder(engineTransport(cfg)),
-		Sessions:       1,
+		Sessions:       cfg.Proxy.UpstreamConnections,
 		Accounts:       o.d.pool,
 		ChosenLocation: true,
 		Server:         selected,

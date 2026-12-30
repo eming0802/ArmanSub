@@ -334,7 +334,7 @@
                 <div class="set-list">
                   <div class="set-row">
                     <span class="set-ic"><svg><use href="#i-lan"/></svg></span>
-                    <span class="set-text"><label for="dash-host" data-i18n="settings.dash_access">Access</label><small data-i18n="settings.dash_access_hint">All networks: open it from other devices; set a login</small></span>
+                    <span class="set-text"><label for="dash-host" data-i18n="settings.dash_access">Access</label><small class="points"><span data-i18n="settings.dash_access_hint">All networks: open it from other devices; set a login</span><span data-i18n="settings.dash_listen_warn">Changing access or port moves the dashboard; the current domain entry may stop working.</span></small></span>
                     <span class="set-ctl">
                       <select id="dash-host" data-listen="dashboard">
                         <option value="127.0.0.1" data-i18n="settings.this_device_only">This device only (127.0.0.1)</option>
@@ -364,7 +364,7 @@
                 <div class="set-list">
                   <div class="set-row">
                     <span class="set-ic"><svg><use href="#i-pin"/></svg></span>
-                    <span class="set-text"><label for="location-select" data-i18n="overview.fact_location">Location</label><small class="points"><span data-i18n="settings.location_auto">Auto: Mozilla's recommended location</span><span data-i18n="settings.location_fastest">Fastest: the lowest delay, chosen at each start</span></small></span>
+                    <span class="set-text"><label for="location-select" data-i18n="overview.fact_location">Location</label><small class="points"><span data-i18n="settings.location_auto">Auto: Mozilla's recommended location</span><span data-i18n="settings.location_fastest">Fastest: the lowest delay, chosen at each start</span><span data-i18n="settings.main_only_hint">Applies to the main local proxy only; subscription region nodes are unaffected.</span></small></span>
                     <span class="set-ctl"><select name="location" id="location-select"></select></span>
                   </div>
                   <div class="set-row" id="server-field" hidden>
@@ -398,7 +398,7 @@
                   </div>
                   <div class="set-row">
                     <span class="set-ic"><svg><use href="#i-moon"/></svg></span>
-                    <span class="set-text"><label for="f-sleep" data-i18n="settings.sleep">Pause when unused</label><small class="points"><span data-i18n="settings.sleep_hint1">No traffic for this long: the connection to Mozilla closes and the account rests</span><span data-i18n="settings.sleep_hint2">The next connection wakes it in a few seconds</span></small></span>
+                    <span class="set-text"><label for="f-sleep" data-i18n="settings.sleep">Pause when unused</label><small class="points"><span data-i18n="settings.sleep_hint1">No traffic for this long: the connection to Mozilla closes and the account rests</span><span data-i18n="settings.sleep_hint2">The next connection wakes it in a few seconds</span><span data-i18n="settings.main_only_hint">Applies to the main local proxy only; subscription region nodes are unaffected.</span></small></span>
                     <span class="set-ctl">
                       <select id="f-sleep" name="proxy.idle_sleep">
                         <option value="0s" data-i18n="common.never">Never</option>
@@ -414,7 +414,7 @@
 
               <fieldset class="card" id="set-local">
                 <legend><svg><use href="#i-ethernet"/></svg><span data-i18n="settings.nav_local_proxy">Local proxy</span></legend>
-                <p class="set-intro" data-i18n="settings.local_intro">Where applications connect: one port for SOCKS5 and HTTP.</p>
+                <p class="set-intro"><span data-i18n="settings.local_intro">Where applications connect: one port for SOCKS5 and HTTP.</span> <span data-i18n="settings.main_only_hint">Applies to the main local proxy only; subscription region nodes are unaffected.</span></p>
                 <div class="set-list">
 <div class="set-row">
                     <span class="set-ic"><svg><use href="#i-lan"/></svg></span>

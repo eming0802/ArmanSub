@@ -712,5 +712,7 @@
   "settings.relay_detail_25": "连接被拒绝。",
   "settings.relay_detail_26": "连接在当前步骤完成前被重置。",
   "settings.relay_detail_27": "连接在当前步骤完成前被关闭（EOF）。",
-  "settings.relay_detail_28": "未找到中继主机名的 ECH 配置。"
+  "settings.relay_detail_28": "未找到中继主机名的 ECH 配置。",
+  "settings.main_only_hint": "仅影响主本地代理；订阅的地区节点不受影响。",
+  "settings.dash_listen_warn": "更改访问范围或端口会移动面板；当前域名入口可能失效。"
 }

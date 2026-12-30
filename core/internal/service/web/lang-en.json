@@ -712,5 +712,7 @@
   "settings.relay_detail_25": "The connection was refused.",
   "settings.relay_detail_26": "The connection was reset before the current step completed.",
   "settings.relay_detail_27": "The connection was closed before the current step completed (EOF).",
-  "settings.relay_detail_28": "No ECH configuration was found for the relay hostname."
+  "settings.relay_detail_28": "No ECH configuration was found for the relay hostname.",
+  "settings.main_only_hint": "Applies to the main local proxy only; subscription region nodes are unaffected.",
+  "settings.dash_listen_warn": "Changing access or port moves the dashboard; the current domain entry may stop working."
 }
