@@ -284,7 +284,7 @@
                 <option value="ERROR" data-i18n="logs.level_error">Errors only</option>
               </select>
               <input id="log-search" type="search" placeholder="Filter text" data-i18n-placeholder="logs.filter_text">
-              <label class="switch"><input type="checkbox" id="log-follow" checked><span></span>Follow</label>
+              <label class="switch"><input type="checkbox" id="log-follow" checked><span></span><span data-i18n="logs.follow">Follow</span></label>
             </div>
             <button id="log-clear" class="btn" data-i18n="logs.clear_view">Clear view</button>
           </div>
@@ -297,7 +297,7 @@
               <div class="toolbar">
                 <input id="conn-search" type="search" placeholder="Filter destinations" data-i18n-placeholder="logs.filter_destinations">
                 <span id="conn-open" class="muted"></span>
-                <label class="switch"><input type="checkbox" id="conn-follow" checked><span></span>Follow</label>
+                <label class="switch"><input type="checkbox" id="conn-follow" checked><span></span><span data-i18n="logs.follow">Follow</span></label>
               </div>
               <button id="conn-clear" class="btn" data-i18n="logs.clear">Clear</button>
             </div>
@@ -541,7 +541,7 @@
                 <div class="set-list">
                   <div class="set-row">
                     <span class="set-ic"><svg><use href="#i-lan"/></svg></span>
-                    <span class="set-text"><label for="f-upstream-on" data-i18n="settings.upstream_use">Use the upstream proxy</label><small>The connection to Mozilla goes through this proxy, for networks that block or slow Mozilla.<br data-i18n="settings.upstream_hint2">If the proxy runs on this device, leave it out of the VPN.</small></span>
+                    <span class="set-text"><label for="f-upstream-on" data-i18n="settings.upstream_use">Use the upstream proxy</label><small><span data-i18n="settings.upstream_hint1">The connection to Mozilla goes through this proxy, for networks that block or slow Mozilla.</span><br><span data-i18n="settings.upstream_hint2">If the proxy runs on this device, leave it out of the VPN.</span></small></span>
                     <span class="set-ctl"><label class="switch"><input type="checkbox" id="f-upstream-on" name="network.upstream_proxy_enabled"><span></span></label></span>
                   </div>
                   <div class="set-row">
@@ -679,7 +679,7 @@
       <div id="signin-start">
         <label class="field"><span data-i18n="common.email">Email</span><input name="email" type="email" autocomplete="off" required></label>
         <label class="field"><span data-i18n="common.password">Password</span><input name="password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" data-reveal data-1p-ignore data-lpignore="true" data-bwignore required></label>
-        <p class="muted small">Don't have a Firefox Account? <a href="https://accounts.firefox.com/" target="_blank" rel="noopener noreferrer" data-i18n="signin.create_one">Create one</a></p>
+        <p class="muted small"><span data-i18n="signin.no_account">Don't have a Firefox Account?</span> <a href="https://accounts.firefox.com/" target="_blank" rel="noopener noreferrer" data-i18n="signin.create_one">Create one</a></p>
         <p class="muted small" data-i18n="signin.password_saved_note">The password is saved encrypted in the data folder for when you choose Sign in again.</p>
       </div>
       <div id="signin-step" hidden>
