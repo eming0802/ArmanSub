@@ -25,7 +25,7 @@ function applyLang() {
   for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
   for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
   if (typeof subState !== "undefined" && subState.loaded) renderSubscriptions();
-  const label = $("#lang-label"); if (label) label.textContent = lang === "zh" ? "EN" : "中";
+  for (const id of ["#lang-label", "#login-lang-label"]) { const label = $(id); if (label) label.textContent = lang === "zh" ? "EN" : "中"; }
   if (state.view) showView(state.view);
 }
 const PAGE_KEYS = {
@@ -394,7 +394,7 @@ $("#theme-toggle").addEventListener("click", () => {
   try { localStorage.setItem("fvpn-theme", next); } catch { /* storage unavailable */ }
 });
 
-$("#lang-toggle")?.addEventListener("click", () => {
+for (const id of ["#lang-toggle", "#login-lang-toggle"]) $(id)?.addEventListener("click", () => {
   lang = lang === "zh" ? "en" : "zh";
   try { localStorage.setItem("arman-lang", lang); } catch {}
   applyLang();
@@ -950,11 +950,11 @@ $("#login-form").addEventListener("submit", async (event) => {
   const form = event.target;
   $("#login-error").textContent = "";
   try {
-    await api("POST", "/api/session", { username: form.username.value, password: form.password.value });
+    await api("POST", "/api/session", { username: form.username.value.trim(), password: form.password.value });
     form.password.value = "";
     await start();
   } catch (error) {
-    $("#login-error").textContent = error.message;
+    $("#login-error").textContent = error.message === "wrong username or password" ? t("login.wrong") : error.message;
   }
 });
 
@@ -2300,6 +2300,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!state.settings) return;
   const { config, password } = collectSettings();
+  const loginChanged = Boolean(password) || config.dashboard.username !== state.settings.config.dashboard.username;
   $("#settings-error").textContent = "";
   if (!config.proxy.username !== !config.proxy.password) {
     $("#settings-error").textContent = "Set both the proxy username and password, or leave both empty.";
@@ -2307,6 +2308,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
   }
   try {
     const result = await api("PUT", "/api/settings", { config, dashboard_password: password ? password : null });
+    if (loginChanged) { toast(t("settings.login_changed")); showLogin(); return; }
     toast(result.proxy_restarted ? "Saved. The proxy restarts with the new settings." : "Settings saved");
     if (result.dashboard_moved) {
       const [host, port] = splitHostPort(config.dashboard.listen);
