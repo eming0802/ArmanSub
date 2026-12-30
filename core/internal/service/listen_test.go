@@ -83,7 +83,7 @@ func TestProxyPortInUseInStatus(t *testing.T) {
 	settings := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
 	next := settings.Config
 	next.Proxy.Listen = "127.0.0.1:0"
-	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": next}); rec.Code != http.StatusOK {
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": next, "revision": settings.Revision}); rec.Code != http.StatusOK {
 		t.Fatalf("saving proxy.listen: %d %s", rec.Code, rec.Body)
 	}
 	// Without an account the restarted start ends in "add an account",

@@ -247,19 +247,19 @@ func TestDashboardSettingsValidateAndApply(t *testing.T) {
 	settings := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
 	bad := settings.Config
 	bad.Proxy.Country, bad.Proxy.Server = "US", "us.example:443"
-	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": bad}); rec.Code != http.StatusBadRequest {
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": bad, "revision": settings.Revision}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected country+server to be rejected, got %d", rec.Code)
 	}
 	noPassword := settings.Config
 	noPassword.Dashboard.Username = "admin"
-	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": noPassword}); rec.Code != http.StatusBadRequest {
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": noPassword, "revision": settings.Revision}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected a username without password to be rejected, got %d", rec.Code)
 	}
 
 	good := settings.Config
 	good.Accounts.SwitchThresholdPercent = 80
 	good.Logging.Verbose = true
-	rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": good})
+	rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": good, "revision": settings.Revision})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected the settings to save, got %d %s", rec.Code, rec.Body)
 	}
@@ -273,6 +273,43 @@ func TestDashboardSettingsValidateAndApply(t *testing.T) {
 	}
 }
 
+// A stale snapshot PUT is refused with 409 and writes nothing; a PUT
+// without a revision is refused too. The current revision saves and
+// bumps the revision.
+func TestDashboardSettingsRevisionConflict(t *testing.T) {
+	d := newTestDaemon(t)
+	c := newDashboardClient(t, d)
+	settings := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
+	next := settings.Config
+	next.Logging.Verbose = true
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": next}); rec.Code != http.StatusConflict {
+		t.Fatalf("PUT without revision: got %d, want 409", rec.Code)
+	}
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": next, "revision": settings.Revision + 1}); rec.Code != http.StatusConflict {
+		t.Fatalf("PUT with wrong revision: got %d, want 409", rec.Code)
+	}
+	if d.config().Logging.Verbose {
+		t.Fatal("a conflicting PUT must not write")
+	}
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": next, "revision": settings.Revision}); rec.Code != http.StatusOK {
+		t.Fatalf("PUT with current revision: got %d %s", rec.Code, rec.Body)
+	}
+	t.Cleanup(func() { logx.Verbose.Store(false) })
+	after := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
+	if after.Revision != settings.Revision+1 {
+		t.Fatalf("revision after save = %d, want %d", after.Revision, settings.Revision+1)
+	}
+	// The pre-save snapshot is now stale.
+	stale := settings.Config
+	stale.Logging.Verbose = false
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": stale, "revision": settings.Revision}); rec.Code != http.StatusConflict {
+		t.Fatalf("stale PUT after save: got %d, want 409", rec.Code)
+	}
+	if !d.config().Logging.Verbose {
+		t.Fatal("a stale PUT overwrote newer settings")
+	}
+}
+
 // A reset saves the connection's defaults and keeps the location.
 func TestDashboardSettingsReset(t *testing.T) {
 	d := newTestDaemon(t)
@@ -282,7 +319,7 @@ func TestDashboardSettingsReset(t *testing.T) {
 	changed.Proxy.Country = "DE"
 	changed.Network.HelloSplit = "record"
 	changed.Network.SharedRelayEnabled = false
-	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": changed}); rec.Code != http.StatusOK {
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": changed, "revision": settings.Revision}); rec.Code != http.StatusOK {
 		t.Fatalf("saving: %d %s", rec.Code, rec.Body)
 	}
 	if rec := c.do(http.MethodPost, "/api/settings/reset", map[string]any{}); rec.Code != http.StatusOK {
@@ -310,7 +347,8 @@ func TestDashboardRelaySwitchesSaveIndependently(t *testing.T) {
 		cfg.Network.APIRelayEnabled = false
 		cfg.Network.APIRelay = "https://personal.example/"
 		cfg.Network.SharedRelayEnabled = shared
-		if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": cfg}); rec.Code != http.StatusOK {
+		rev := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil)).Revision
+		if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": cfg, "revision": rev}); rec.Code != http.StatusOK {
 			t.Fatal("relay switches could not be saved")
 		}
 		view := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))

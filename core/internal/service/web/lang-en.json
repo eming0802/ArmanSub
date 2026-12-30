@@ -267,6 +267,7 @@
   "settings.nav_advanced": "Advanced",
   "settings.unsaved": "Unsaved changes",
   "settings.saved": "Settings saved",
+  "settings.conflict": "Settings were changed elsewhere. The latest settings have been reloaded; check them and save again.",
   "settings.saved_restart": "Saved. The proxy restarts with the new settings.",
   "settings.dashboard_moved": "The dashboard moved to {target}",
   "settings.program_folder": "Program folder",

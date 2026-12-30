@@ -267,6 +267,7 @@
   "settings.nav_advanced": "高级",
   "settings.unsaved": "有未保存的更改",
   "settings.saved": "设置已保存",
+  "settings.conflict": "设置已在别处被修改，已重新加载最新设置，请确认后再保存。",
   "settings.saved_restart": "已保存。代理将以新设置重启。",
   "settings.dashboard_moved": "控制台已迁移到 {target}",
   "settings.program_folder": "程序文件夹",

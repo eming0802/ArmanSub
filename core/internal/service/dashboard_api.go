@@ -459,6 +459,9 @@ func (s *dashboardServer) handleSignInCancel(w http.ResponseWriter, r *http.Requ
 
 type settingsView struct {
 	Config        config.Config `json:"config"`
+	// Revision is the optimistic-concurrency version of these settings;
+	// PUT /api/settings must send it back unchanged.
+	Revision uint64 `json:"revision"`
 	LoginRequired bool          `json:"dashboard_login_required"`
 	DataDir       string        `json:"data_dir"`
 	// ProgramDir is the program's folder (the desktop app's, when the core
@@ -486,27 +489,39 @@ func (s *dashboardServer) handleTunPrograms(w http.ResponseWriter, r *http.Reque
 
 func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
 	cfg := s.d.config()
+	rev := s.d.settingsRevision()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
 	cfg.Dashboard.PasswordHash = ""
 	cfg.Accounts.Order = nil
-	writeJSON(w, http.StatusOK, settingsView{Config: cfg, LoginRequired: required, DataDir: s.d.paths.Dir, ProgramDir: config.ProgramDir()})
+	w.Header().Set("ETag", fmt.Sprintf("\"settings-%d\"", rev))
+	writeJSON(w, http.StatusOK, settingsView{Config: cfg, Revision: rev, LoginRequired: required, DataDir: s.d.paths.Dir, ProgramDir: config.ProgramDir()})
 }
 
 func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Config            config.Config `json:"config"`
 		DashboardPassword *string       `json:"dashboard_password"`
+		Revision          *uint64       `json:"revision"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
-	change, err := s.d.updateSettings(in.Config, in.DashboardPassword)
+	if in.Revision == nil {
+		writeError(w, http.StatusConflict, errSettingsConflict.Error())
+		return
+	}
+	change, err := s.d.updateSettingsRev(in.Config, in.DashboardPassword, in.Revision)
+	if errors.Is(err, errSettingsConflict) {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	saved := s.d.config()
-	writeJSON(w, http.StatusOK, map[string]any{"saved": true, "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard, "dashboard_username": saved.Dashboard.Username, "proxy_username": saved.Proxy.Username})
+	w.Header().Set("ETag", fmt.Sprintf("\"settings-%d\"", s.d.settingsRevision()))
+	writeJSON(w, http.StatusOK, map[string]any{"saved": true, "revision": s.d.settingsRevision(), "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard, "dashboard_username": saved.Dashboard.Username, "proxy_username": saved.Proxy.Username})
 	if change.restartDashboard {
 		listen := in.Config.Dashboard.Listen
 		go func() {
@@ -519,13 +534,13 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 // handleSettingsReset puts the connection's settings back at their
 // defaults (config.ResetConnection) and applies them as a save does.
 func (s *dashboardServer) handleSettingsReset(w http.ResponseWriter, r *http.Request) {
-	change, err := s.d.updateSettings(config.ResetConnection(s.d.config()), nil)
+	change, err := s.d.mutateSettings(func(cfg *config.Config) { *cfg = config.ResetConnection(*cfg) }, nil)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	logx.Info("settings: the connection's settings were reset to their defaults")
-	writeJSON(w, http.StatusOK, map[string]bool{"saved": true, "proxy_restarted": change.restartEngine})
+	writeJSON(w, http.StatusOK, map[string]any{"saved": true, "revision": s.d.settingsRevision(), "proxy_restarted": change.restartEngine})
 }
 
 type locationView struct {
@@ -1000,8 +1015,7 @@ func (d *Daemon) SetSystemProxy(mode string) error {
 		return nil
 	}
 	d.systemProxyTaken.Store(nil)
-	cfg.SystemProxy.Mode = mode
-	if _, err := d.updateSettings(cfg, nil); err != nil {
+	if _, err := d.mutateSettings(func(c *config.Config) { c.SystemProxy.Mode = mode }, nil); err != nil {
 		return err
 	}
 	logx.Info("system proxy mode changed mode=%s", mode)
@@ -1041,17 +1055,18 @@ func (d *Daemon) SetLocation(country string) error {
 		return err
 	}
 	prev := d.config()
-	cfg := prev
-	cfg.Network.WarpOnly = false
-	cfg.Proxy.Country = strings.TrimSpace(country)
-	if strings.EqualFold(cfg.Proxy.Country, serverlist.RecommendedCountryCode) {
-		cfg.Proxy.Country = ""
+	country = strings.TrimSpace(country)
+	if strings.EqualFold(country, serverlist.RecommendedCountryCode) {
+		country = ""
 	}
-	cfg.Proxy.Server = ""
-	if _, err := d.updateSettings(cfg, nil); err != nil {
+	if _, err := d.mutateSettings(func(cfg *config.Config) {
+		cfg.Network.WarpOnly = false
+		cfg.Proxy.Country = country
+		cfg.Proxy.Server = ""
+	}, nil); err != nil {
 		return err
 	}
-	if cfg.Proxy != prev.Proxy {
+	if d.config().Proxy != prev.Proxy {
 		d.mu.Lock()
 		d.connectFailure = ""
 		d.mu.Unlock()

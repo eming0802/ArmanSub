@@ -2425,7 +2425,8 @@ $("#settings-form").addEventListener("submit", async (event) => {
     return;
   }
   try {
-    const result = await api("PUT", "/api/settings", { config, dashboard_password: password ? password : null });
+    const result = await api("PUT", "/api/settings", { config, dashboard_password: password ? password : null, revision: state.settings.revision });
+    if (result.revision != null) state.settings.revision = result.revision;
     if (result.dashboard_username != null) {
       state.settings.config.dashboard.username = result.dashboard_username;
       state.settings.config.proxy.username = result.proxy_username;
@@ -2443,7 +2444,13 @@ $("#settings-form").addEventListener("submit", async (event) => {
     await loadSettings();
     await loadStatus();
   } catch (error) {
-    $("#settings-error").textContent = error.message;
+    if (error instanceof ApiError && error.status === 409) {
+      $("#settings-error").textContent = t("settings.conflict");
+      toast(t("settings.conflict"));
+      await loadSettings().catch(() => {});
+    } else {
+      $("#settings-error").textContent = error.message;
+    }
   }
 });
 

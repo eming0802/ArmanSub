@@ -171,6 +171,11 @@ type Daemon struct {
 
 	mu  sync.Mutex
 	cfg config.Config
+	// settingsMu serializes whole settings saves; settingsRev is bumped
+	// on every accepted save so a stale snapshot PUT is refused (409)
+	// instead of overwriting newer settings.
+	settingsMu  sync.Mutex
+	settingsRev atomic.Uint64
 	// off keeps the proxy engine stopped (SetOn); Off sets it before Run.
 	off bool
 	// autoConnect is set while the system proxy waits for auto-connect's
@@ -1076,13 +1081,47 @@ type settingsChange struct {
 	restartDashboard bool
 }
 
+// errSettingsConflict refuses a settings save based on a stale snapshot:
+// the revision it was read at is no longer current.
+var errSettingsConflict = errors.New("settings changed since they were loaded; refresh and try again")
+
+// settingsRevision is the current settings revision (GET /api/settings).
+func (d *Daemon) settingsRevision() uint64 { return d.settingsRev.Load() }
+
 // updateSettings validates and saves a new configuration, applies what can
 // change live, and reports what needs a restart. The account order is not
-// changed here.
+// changed here. Internal callers pass no expected revision; the dashboard
+// PUT must (updateSettingsRev).
 func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settingsChange, error) {
-	d.mu.Lock()
-	prev := d.cfg
-	d.mu.Unlock()
+	return d.updateSettingsRev(next, newPassword, nil)
+}
+
+// mutateSettings applies fn to the current config inside the settings
+// lock, so internal changes never write back a stale snapshot.
+func (d *Daemon) mutateSettings(fn func(*config.Config), newPassword *string) (settingsChange, error) {
+	d.settingsMu.Lock()
+	defer d.settingsMu.Unlock()
+	next := d.config()
+	fn(&next)
+	return d.updateSettingsLocked(next, newPassword, nil)
+}
+
+// updateSettingsRev is updateSettings with optimistic concurrency: when
+// expected is set it must equal the current revision, else the save is
+// refused with errSettingsConflict and nothing is written.
+func (d *Daemon) updateSettingsRev(next config.Config, newPassword *string, expected *uint64) (settingsChange, error) {
+	d.settingsMu.Lock()
+	defer d.settingsMu.Unlock()
+	return d.updateSettingsLocked(next, newPassword, expected)
+}
+
+// updateSettingsLocked runs with settingsMu held for the whole save:
+// validation, file write, in-memory swap and live application.
+func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, expected *uint64) (settingsChange, error) {
+	if expected != nil && *expected != d.settingsRev.Load() {
+		return settingsChange{}, errSettingsConflict
+	}
+	prev := d.config()
 
 	next.Version = config.CurrentVersion
 	next.Proxy.AllowLocked = false // ignored; see config.Proxy
@@ -1160,6 +1199,10 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	d.mu.Lock()
 	d.cfg = next
 	d.mu.Unlock()
+	d.settingsRev.Add(1)
+	if next.Dashboard.Username != prev.Dashboard.Username {
+		logx.Info("dashboard username changed old=%s new=%s", prev.Dashboard.Username, next.Dashboard.Username)
+	}
 	// Before the engine restarts on it; the location pings take it too.
 	proxy.SetUpstreamIPVersion(next.Proxy.IPVersion)
 

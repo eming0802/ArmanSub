@@ -507,9 +507,7 @@ func (d *Daemon) SetDashboardLogin(username, password string) (string, string, e
 	if err != nil {
 		return "", "", err
 	}
-	cfg := d.config()
-	cfg.Dashboard.Username = username
-	if _, err := d.updateSettings(cfg, &password); err != nil {
+	if _, err := d.mutateSettings(func(cfg *config.Config) { cfg.Dashboard.Username = username }, &password); err != nil {
 		return "", "", err
 	}
 	logx.Info("panel login set on this computer username=%s", username)
