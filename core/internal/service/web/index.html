@@ -69,11 +69,12 @@
     <form id="login-form" class="login-card">
       <div class="brand-mark big" aria-hidden="true"></div>
       <h1>Arman VPN</h1>
-      <p class="muted">Sign in to the proxy console.</p>
-      <label class="field"><span>Username</span><input name="username" autocomplete="username" required></label>
-      <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required data-reveal></label>
+      <p class="muted" data-i18n="login.subtitle">Sign in to the proxy console.</p>
+      <label class="field"><span data-i18n="common.username">Username</span><input name="username" autocomplete="username" required></label>
+      <label class="field"><span data-i18n="common.password">Password</span><input name="password" type="password" autocomplete="current-password" required data-reveal></label>
       <p class="form-error" id="login-error"></p>
-      <button type="submit" class="btn primary block">Sign in</button>
+      <button type="submit" class="btn primary block" data-i18n="login.sign_in">Sign in</button>
+      <button type="button" id="login-lang-toggle" class="btn ghost block" title="Language / 语言" aria-label="Language / 语言"><span id="login-lang-label">中</span></button>
     </form>
   </div>
 
@@ -348,10 +349,10 @@
                   </div>
                   <div class="set-row stack">
                     <span class="set-ic"><svg><use href="#i-key"/></svg></span>
-                    <span class="set-text"><span class="set-title">Login</span><small class="points"><span>A username and a password (at least 6 characters) require a login</span><span>An empty username removes the login</span><span>An empty password keeps the current one</span></small></span>
+                    <span class="set-text"><span class="set-title" data-i18n="settings.dashboard_login">Dashboard login</span><small class="points"><span>A username and a password (at least 6 characters) require a login</span><span>An empty username removes the login</span><span>An empty password keeps the current one</span></small></span>
                     <span class="set-ctl pair">
-                      <input name="dashboard.username" autocomplete="off" placeholder="Username" aria-label="Dashboard username">
-                      <input name="dashboard_password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="New password" aria-label="New dashboard password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore>
+                      <input name="dashboard.username" autocomplete="off" data-i18n-placeholder="settings.dashboard_username" placeholder="Dashboard username" aria-label="Dashboard username">
+                      <input name="dashboard_password" class="secret" autocomplete="new-password" spellcheck="false" autocapitalize="off" data-i18n-placeholder="settings.dashboard_new_password" placeholder="New dashboard password" aria-label="New dashboard password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore>
                     </span>
                   </div>
                 </div>
@@ -432,10 +433,10 @@
                   </div>
                   <div class="set-row stack">
                     <span class="set-ic"><svg><use href="#i-key"/></svg></span>
-                    <span class="set-text"><span class="set-title">Login</span><small class="points"><span>Optional: set both, or neither</span><span>Open to the network without one, anyone who finds the port can use it</span></small></span>
+                    <span class="set-text"><span class="set-title" data-i18n="settings.proxy_login">Proxy login</span><small class="points"><span>Optional: set both, or neither</span><span>Open to the network without one, anyone who finds the port can use it</span></small></span>
                     <span class="set-ctl pair">
-                      <input name="proxy.username" autocomplete="off" placeholder="Username" aria-label="Proxy username">
-                      <input name="proxy.password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Password" aria-label="Proxy password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore>
+                      <input name="proxy.username" autocomplete="off" data-i18n-placeholder="settings.proxy_username" placeholder="Proxy username" aria-label="Proxy username">
+                      <input name="proxy.password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-placeholder="settings.proxy_password" placeholder="Proxy password" aria-label="Proxy password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore>
                     </span>
                   </div>
                 </div>
@@ -677,7 +678,7 @@
       <p class="banner warn small" id="signin-warning" hidden>This dashboard is not on this computer. The Firefox Account password is sent over the network without encryption.</p>
       <div id="signin-start">
         <label class="field"><span>Email</span><input name="email" type="email" autocomplete="off" required></label>
-        <label class="field"><span>Password</span><input name="password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" data-reveal data-1p-ignore data-lpignore="true" data-bwignore required></label>
+        <label class="field"><span data-i18n="common.password">Password</span><input name="password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" data-reveal data-1p-ignore data-lpignore="true" data-bwignore required></label>
         <p class="muted small">Don't have a Firefox Account? <a href="https://accounts.firefox.com/" target="_blank" rel="noopener noreferrer">Create one</a></p>
         <p class="muted small">The password is saved encrypted in the data folder for when you choose Sign in again.</p>
       </div>
