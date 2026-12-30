@@ -338,7 +338,7 @@ func TestDashboardSettingsReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Network.HelloSplit != config.Default().Network.HelloSplit || !saved.Network.SharedRelayEnabled {
+	if saved.Network.HelloSplit != config.Default().Network.HelloSplit || saved.Network.SharedRelayEnabled {
 		t.Fatalf("not reset: %+v", saved.Network)
 	}
 	if saved.Proxy.Country != "DE" {
@@ -346,30 +346,26 @@ func TestDashboardSettingsReset(t *testing.T) {
 	}
 }
 
-func TestDashboardRelaySwitchesSaveIndependently(t *testing.T) {
+// The relay feature was removed (custom): saves force it disabled and
+// clear the address.
+func TestDashboardRelayForcedOffOnSave(t *testing.T) {
 	d := newTestDaemon(t)
 	t.Cleanup(func() { guardian.SetRegionRecovery(nil) })
 	c := newDashboardClient(t, d)
 	settings := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
-	for _, shared := range []bool{false, true} {
-		cfg := settings.Config
-		cfg.Network.APIRelayEnabled = false
-		cfg.Network.APIRelay = "https://personal.example/"
-		cfg.Network.SharedRelayEnabled = shared
-		rev := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil)).Revision
-		if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": cfg, "revision": rev}); rec.Code != http.StatusOK {
-			t.Fatal("relay switches could not be saved")
-		}
-		view := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
-		saved, _, err := config.Load(d.paths.Config)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, n := range []config.Network{view.Config.Network, saved.Network} {
-			if n.APIRelayEnabled || n.SharedRelayEnabled != shared || n.SharedRelayInUse() != shared || n.APIRelay != cfg.Network.APIRelay {
-				t.Fatal("shared relay did not remain independent from the disabled personal relay")
-			}
-		}
+	cfg := settings.Config
+	cfg.Network.APIRelayEnabled = true
+	cfg.Network.SharedRelayEnabled = true
+	cfg.Network.APIRelay = "https://personal.example/"
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": cfg, "revision": settings.Revision}); rec.Code != http.StatusOK {
+		t.Fatal("settings could not be saved")
+	}
+	saved, _, err := config.Load(d.paths.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Network.APIRelayEnabled || saved.Network.SharedRelayEnabled || saved.Network.APIRelay != "" {
+		t.Fatalf("relay not forced off: %+v", saved.Network)
 	}
 }
 
