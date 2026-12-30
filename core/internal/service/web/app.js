@@ -180,9 +180,10 @@ const state = {
 // ---------------------------------------------------------------- helpers
 
 class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = "") {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -200,7 +201,7 @@ async function api(method, path, body) {
     throw new ApiError(401, t("login.required"));
   }
   if (!response.ok) {
-    throw new ApiError(response.status, localizeError((data && data.error) || response.statusText));
+    throw new ApiError(response.status, localizeError((data && data.error) || response.statusText), (data && data.code) || "");
   }
   return data;
 }
@@ -384,7 +385,12 @@ function placeName(proxy, exit = state.status && state.status.exit) {
     return [country, exit.city].filter(Boolean).join(" · ") + t("servers.recommended_suffix");
   }
   const country = lang === "zh" && proxy.country_code ? countryName(proxy.country_code) : proxy.country_name || proxy.country_code || "";
-  const city = proxy.city_name && proxy.city_name !== country ? proxy.city_name : "";
+  // City equal to the country (Singapore / 新加坡) would duplicate it.
+  const cityDup = proxy.city_name && [country, proxy.country_name,
+    proxy.country_code && new Intl.DisplayNames(["en"], { type: "region" }).of(proxy.country_code.toUpperCase()),
+    proxy.country_code && new Intl.DisplayNames(["zh-CN"], { type: "region" }).of(proxy.country_code.toUpperCase()),
+  ].includes(proxy.city_name);
+  const city = proxy.city_name && !cityDup ? proxy.city_name : "";
   return [country, city].filter(Boolean).join(" · ");
 }
 
@@ -447,7 +453,8 @@ function countryName(code) {
 
 // ipPlace describes where a public IP is: "Brussels, Belgium · Network".
 function ipPlace(country, city, network) {
-  const where = [city, countryName(country)].filter(Boolean).join(", ");
+  const name = countryName(country);
+  const where = [city && city !== name ? city : "", name].filter(Boolean).join(", ");
   return [where, network].filter(Boolean).join(" · ");
 }
 
@@ -1837,7 +1844,7 @@ async function saveBackup() {
     if (!response.ok) {
       let data = null;
       try { data = await response.json(); } catch { /* empty body */ }
-      throw new ApiError(response.status, localizeError((data && data.error) || response.statusText));
+      throw new ApiError(response.status, localizeError((data && data.error) || response.statusText), (data && data.code) || "");
     }
     const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") || "")?.[1] || "Arman-VPN-backup.zip";
     const url = URL.createObjectURL(await response.blob());
@@ -2336,7 +2343,7 @@ $("#settings-form").addEventListener("submit", async (event) => {
     await loadSettings();
     await loadStatus();
   } catch (error) {
-    if (error instanceof ApiError && error.status === 409) {
+    if (error instanceof ApiError && (error.code === "settings_conflict" || error.status === 409)) {
       $("#settings-error").textContent = t("settings.conflict");
       toast(t("settings.conflict"));
       await loadSettings().catch(() => {});
