@@ -587,6 +587,7 @@
   "login.wrong": "Wrong username or password.",
   "settings.dashboard_login": "Dashboard login",
   "settings.proxy_login": "Proxy login",
+  "settings.proxy_login_hint": "Uses the dashboard username and password",
   "settings.dashboard_new_password": "New dashboard password",
   "settings.login_changed": "Dashboard login changed. Sign in again with the new username and password.",
   "common.automatic": "Automatic",

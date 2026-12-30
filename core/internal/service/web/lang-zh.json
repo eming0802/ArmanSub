@@ -587,6 +587,7 @@
   "login.wrong": "用户名或密码错误。",
   "settings.dashboard_login": "面板登录",
   "settings.proxy_login": "代理登录",
+  "settings.proxy_login_hint": "使用面板用户名和密码",
   "settings.dashboard_new_password": "面板新密码",
   "settings.login_changed": "面板登录已更改，请用新用户名和密码重新登录。",
   "common.automatic": "自动",

@@ -1025,7 +1025,7 @@ function renderWarnings(s) {
   }
   if (s.dashboard.socks_exposed_without_login) {
     warnings.push([t("overview.banner_proxy_open"),
-      t("overview.banner_set_login"), "set-local", 'input[name="proxy.username"]']);
+      t("overview.banner_set_login"), "set-local", 'input[name="dashboard.username"]']);
   }
   const banner = $("#banner");
   banner.hidden = warnings.length === 0;
@@ -2429,7 +2429,6 @@ $("#settings-form").addEventListener("submit", async (event) => {
     if (result.dashboard_username != null) {
       state.settings.config.dashboard.username = result.dashboard_username;
       state.settings.config.proxy.username = result.proxy_username;
-      form.querySelector('input[name="proxy.username"]').value = result.proxy_username;
       form.querySelector('input[name="dashboard.username"]').value = result.dashboard_username;
     }
     if (loginChanged) { toast(t("settings.login_changed")); showLogin(); return; }
