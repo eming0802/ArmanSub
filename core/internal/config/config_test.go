@@ -500,7 +500,7 @@ func TestResetConnection(t *testing.T) {
 	if got.Proxy.Transport != "h2" || got.Proxy.IPVersion != "auto" {
 		t.Fatalf("proxy: %+v", got.Proxy)
 	}
-	if got.Network.HelloSplit != def.Network.HelloSplit || !got.Network.SharedRelayEnabled ||
+	if got.Network.HelloSplit != def.Network.HelloSplit || got.Network.SharedRelayEnabled ||
 		got.Network.WarpEnabled || got.Network.WarpAlways || got.Network.Edge != "" ||
 		got.Network.WarpSNI != "" || got.Network.WarpIP != "" || got.Network.WarpEndpoint != "" || got.Network.WarpWay != "" ||
 		got.Network.WarpScan != "" || got.Network.WarpMTU != 0 || got.Network.WarpFingerprint != "" {
