@@ -1043,3 +1043,20 @@ button.btn.sm.sub-fmt-copy {
 }
 #accounts-hint { line-height: 1.5; min-height: 4.5em; flex: 1; min-width: 0; }
 @media (min-width: 861px) { #accounts-hint { min-height: 3em; } }
+
+/* Overview cards: values wrap instead of truncating, no reserved blank
+   space in the middle (mobile feedback 2026-12-30). */
+.facts { grid-template-columns: max-content minmax(0, 1fr); gap: .45rem .9rem; }
+.facts dd { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; min-width: 0; }
+#view-overview .kpi { min-height: 0; }
+#view-overview .kpi-value, #view-overview .kpi-sub, #view-overview .kpi-label {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+#view-overview #hero-eyebrow, #view-overview #hero-message { min-height: 0; }
+@media (max-width: 860px) {
+  #view-overview #hero-message { min-height: 0; }
+  .facts { gap: .4rem .7rem; }
+}
+@media (max-width: 380px) {
+  #view-overview #hero-message { min-height: 0; }
+}
