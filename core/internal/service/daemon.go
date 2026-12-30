@@ -1181,6 +1181,11 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 	next.Network.UpstreamProxyEnabled = false
 	next.Network.UpstreamProxyUsername = ""
 	next.Network.UpstreamProxyPassword = ""
+	// Relay removed (custom): fields stay for compatibility, always
+	// saved disabled with no address.
+	next.Network.APIRelayEnabled = false
+	next.Network.SharedRelayEnabled = false
+	next.Network.APIRelay = ""
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
 	if err := next.Validate(); err != nil {
