@@ -1089,6 +1089,9 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	next.Accounts.Order = prev.Accounts.Order
 	next.Dashboard.Enabled = prev.Dashboard.Enabled
 	next.Dashboard.Username = strings.TrimSpace(next.Dashboard.Username)
+	if len(next.Dashboard.Username) > 64 || strings.ContainsAny(next.Dashboard.Username, ": \t") {
+		return settingsChange{}, errors.New("the dashboard username has at most 64 characters, without spaces or ':'")
+	}
 	switch {
 	case next.Dashboard.Username == "":
 		next.Dashboard.PasswordHash = ""
