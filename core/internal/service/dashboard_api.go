@@ -506,12 +506,12 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if in.Revision == nil {
-		writeError(w, http.StatusConflict, errSettingsConflict.Error())
+		writeJSON(w, http.StatusConflict, map[string]string{"error": errSettingsConflict.Error(), "code": "settings_conflict"})
 		return
 	}
 	change, err := s.d.updateSettingsRev(in.Config, in.DashboardPassword, in.Revision)
 	if errors.Is(err, errSettingsConflict) {
-		writeError(w, http.StatusConflict, err.Error())
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "settings_conflict"})
 		return
 	}
 	if err != nil {
