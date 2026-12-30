@@ -308,6 +308,15 @@ func TestDashboardSettingsRevisionConflict(t *testing.T) {
 	if !d.config().Logging.Verbose {
 		t.Fatal("a stale PUT overwrote newer settings")
 	}
+	// Internal saves bump the revision too: after a reset, the
+	// pre-reset revision is stale.
+	before := decodeBody[settingsView](t, c.do(http.MethodGet, "/api/settings", nil))
+	if rec := c.do(http.MethodPost, "/api/settings/reset", map[string]any{}); rec.Code != http.StatusOK {
+		t.Fatalf("reset: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do(http.MethodPut, "/api/settings", map[string]any{"config": before.Config, "revision": before.Revision}); rec.Code != http.StatusConflict {
+		t.Fatalf("PUT with pre-reset revision: got %d, want 409", rec.Code)
+	}
 }
 
 // A reset saves the connection's defaults and keeps the location.

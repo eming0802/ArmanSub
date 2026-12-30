@@ -322,7 +322,6 @@
               <a href="#set-accounts"><svg><use href="#i-accounts"/></svg><span data-i18n="nav.accounts">Accounts</span></a>
               <a href="#set-blocked"><svg><use href="#i-lock"/></svg><span data-i18n="settings.nav_blocked">If Mozilla is blocked</span></a>
               <a href="#set-fragment"><svg><use href="#i-cut"/></svg><span data-i18n="settings.nav_fragment">TLS fragmentation</span></a>
-              <a href="#set-upstream"><svg><use href="#i-lan"/></svg><span data-i18n="settings.nav_upstream">Upstream proxy</span></a>
               <a href="#set-advanced"><svg><use href="#i-tune"/></svg><span data-i18n="settings.nav_advanced">Advanced</span></a>
             </nav>
             <div class="settings-body">
@@ -532,30 +531,6 @@
                 </div>
               </fieldset>
 
-              <fieldset class="card" id="set-upstream">
-                <legend><svg><use href="#i-lan"/></svg><span data-i18n="settings.nav_upstream">Upstream proxy</span></legend>
-                <div class="set-list">
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-lan"/></svg></span>
-                    <span class="set-text"><label for="f-upstream-on" data-i18n="settings.upstream_use">Use the upstream proxy</label><small><span data-i18n="settings.upstream_hint1">The connection to Mozilla goes through this proxy, for networks that block or slow Mozilla.</span><br><span data-i18n="settings.upstream_hint2">If the proxy runs on this device, leave it out of the VPN.</span></small></span>
-                    <span class="set-ctl"><label class="switch"><input type="checkbox" id="f-upstream-on" name="network.upstream_proxy_enabled"><span></span></label></span>
-                  </div>
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-lan"/></svg></span>
-                    <span class="set-text"><label for="upstream-host" data-i18n="settings.upstream_address">Proxy address</label><small data-i18n="settings.upstream_address_hint">SOCKS5 or HTTP: which one is found out by itself.</small></span>
-                    <span class="set-ctl"><input id="upstream-host" spellcheck="false" autocapitalize="off" placeholder="127.0.0.1"></span>
-                  </div>
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-lan"/></svg></span>
-                    <span class="set-text"><label for="upstream-port" data-i18n="settings.port">Port</label></span>
-                    <span class="set-ctl"><input id="upstream-port" class="port" inputmode="numeric" spellcheck="false" placeholder="1080"></span>
-                  </div>
-                  <div class="set-row">
-                    <span class="set-ic"><svg><use href="#i-key"/></svg></span>
-                    <span class="set-text"><span class="set-title" data-i18n="settings.login">Login</span><small data-i18n="settings.upstream_login_hint">Uses the dashboard username and password</small></span>
-                  </div>
-                </div>
-              </fieldset>
 
               <fieldset class="card" id="set-advanced">
                 <legend><svg><use href="#i-tune"/></svg><span data-i18n="settings.nav_advanced">Advanced</span></legend>

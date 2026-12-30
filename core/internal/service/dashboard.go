@@ -245,7 +245,6 @@ func (s *dashboardServer) handler() http.Handler {
 	mux.HandleFunc("POST /api/location", s.handleSetLocation)
 	mux.HandleFunc("POST /api/dns/test", s.handleDNSTest)
 	mux.HandleFunc("POST /api/relay/test", s.handleRelayTest)
-	mux.HandleFunc("POST /api/upstream-proxy/test", s.handleUpstreamTest)
 	mux.HandleFunc("POST /api/app/exit", s.handleAppExit)
 
 	mux.HandleFunc("GET /api/subscriptions", s.handleSubscriptions)

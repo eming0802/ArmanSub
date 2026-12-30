@@ -39,7 +39,6 @@ they are kept in `config.json` in the volume under `network`:
   `api_relay_ech` for its name to be hidden from the network.
 - `hello_split` - TLS fragmentation, for a network that filters by server
   name. `auto` tries the methods in turn.
-- `upstream_proxy` - a SOCKS5 proxy the connection to Mozilla goes through.
 
 The container has no desktop app to set these from, so set them in the panel
 or edit `config.json` in the volume and restart the container.

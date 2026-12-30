@@ -488,8 +488,7 @@ func (s *dashboardServer) handleTunPrograms(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *dashboardServer) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
-	cfg := s.d.config()
-	rev := s.d.settingsRevision()
+	cfg, rev := s.d.settingsSnapshot()
 	required := cfg.Dashboard.Username != "" || s.d.tokenOnly.Load()
 	cfg.Dashboard.PasswordHash = ""
 	cfg.Accounts.Order = nil
@@ -519,9 +518,9 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	saved := s.d.config()
-	w.Header().Set("ETag", fmt.Sprintf("\"settings-%d\"", s.d.settingsRevision()))
-	writeJSON(w, http.StatusOK, map[string]any{"saved": true, "revision": s.d.settingsRevision(), "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard, "dashboard_username": saved.Dashboard.Username, "proxy_username": saved.Proxy.Username})
+	saved, rev := s.d.settingsSnapshot()
+	w.Header().Set("ETag", fmt.Sprintf("\"settings-%d\"", rev))
+	writeJSON(w, http.StatusOK, map[string]any{"saved": true, "revision": rev, "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard, "dashboard_username": saved.Dashboard.Username, "proxy_username": saved.Proxy.Username})
 	if change.restartDashboard {
 		listen := in.Config.Dashboard.Listen
 		go func() {

@@ -6,7 +6,7 @@
 
 ## 删掉了什么
 
-Flutter App、移动绑定、TUN 全家桶、WARP、分流 routing、桌面托盘/系统代理、自更新、AppImage、Windows 过滤驱动等整包删除，依赖只剩 quic/utls/crypto/net 等必需项。面板里对应的路由一并移除，旧配置里的相关字段只保留兼容读取、不再生效。非 Web 端口不再走 WARP 兜底，直接报错或按 Mozilla 可达端口处理。
+Flutter App、移动绑定、TUN 全家桶、WARP、上游代理（不考虑 Mozilla 被墙环境部署，配置字段只保留兼容、不再生效）、分流 routing、桌面托盘/系统代理、自更新、AppImage、Windows 过滤驱动等整包删除，依赖只剩 quic/utls/crypto/net 等必需项。面板里对应的路由一并移除，旧配置里的相关字段只保留兼容读取、不再生效。非 Web 端口不再走 WARP 兜底，直接报错或按 Mozilla 可达端口处理。
 
 ## 融入了什么
 

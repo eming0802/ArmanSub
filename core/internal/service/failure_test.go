@@ -112,8 +112,9 @@ func TestEngineTransportThroughTheUpstreamProxy(t *testing.T) {
 		t.Fatalf("a proxy turned off: %s", got)
 	}
 	cfg.Network.UpstreamProxyEnabled = true
-	if got := engineTransport(cfg); got != "h2" {
-		t.Fatalf("through a proxy: %s", got)
+	// Removed (custom): never through an upstream proxy.
+	if got := engineTransport(cfg); got != "h3" {
+		t.Fatalf("removed upstream proxy must not affect transport: %s", got)
 	}
 }
 
@@ -139,8 +140,8 @@ func TestStatusNamesTheUpstreamProxyWhileOn(t *testing.T) {
 	if _, err := d.updateSettings(next, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := inStatus(); got != address {
-		t.Fatalf("filled in: %q", got)
+	if got := inStatus(); got != "" {
+		t.Fatalf("removed upstream proxy must not show in status: %q", got)
 	}
 	next = d.config()
 	next.Network.UpstreamProxyEnabled = false
@@ -164,10 +165,7 @@ func TestConfigureAPIRelayUsesTheUpstreamProxyOnlyWhileOn(t *testing.T) {
 		if err := configureAPIRelay(n); err != nil {
 			t.Fatal(err)
 		}
-		want := ""
-		if on {
-			want = address
-		}
+		want := "" // removed (custom): never used, on or off
 		if got := resolver.UpstreamProxy(); got != want {
 			t.Fatalf("on = %v: %q", on, got)
 		}

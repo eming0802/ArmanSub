@@ -691,13 +691,12 @@ func upstreamScheme(address string) string {
 	return ""
 }
 
-// UpstreamProxyInUse is the address of the upstream proxy while it is on; ""
-// connects directly.
+// UpstreamProxyInUse always returns "": the upstream proxy feature was
+// removed (custom; deployment does not consider Mozilla-blocked
+// networks). The config fields stay for compatibility with old files,
+// but nothing connects through them.
 func (n Network) UpstreamProxyInUse() string {
-	if !n.UpstreamProxyEnabled {
-		return ""
-	}
-	return n.UpstreamProxy
+	return ""
 }
 
 // APIRelayInUse is the relay the control-plane requests may use: empty

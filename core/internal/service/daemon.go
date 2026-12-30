@@ -1088,6 +1088,15 @@ var errSettingsConflict = errors.New("settings changed since they were loaded; r
 // settingsRevision is the current settings revision (GET /api/settings).
 func (d *Daemon) settingsRevision() uint64 { return d.settingsRev.Load() }
 
+// settingsSnapshot returns config and revision as one atomic pair: a
+// save cannot slip between them and pair an old config with a new
+// revision, which would let a stale PUT pass the revision check.
+func (d *Daemon) settingsSnapshot() (config.Config, uint64) {
+	d.settingsMu.Lock()
+	defer d.settingsMu.Unlock()
+	return d.config(), d.settingsRev.Load()
+}
+
 // updateSettings validates and saves a new configuration, applies what can
 // change live, and reports what needs a restart. The account order is not
 // changed here. Internal callers pass no expected revision; the dashboard
@@ -1167,12 +1176,11 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 	}
 	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
-	// Upstream proxy login uses the dashboard credentials (custom):
-	// the settings row is a hint, not separate inputs.
-	if next.Dashboard.Username != "" {
-		next.Network.UpstreamProxyUsername = next.Dashboard.Username
-		next.Network.UpstreamProxyPassword = next.Proxy.Password
-	}
+	// Upstream proxy removed (custom): fields stay for compatibility,
+	// always saved disabled with no credentials.
+	next.Network.UpstreamProxyEnabled = false
+	next.Network.UpstreamProxyUsername = ""
+	next.Network.UpstreamProxyPassword = ""
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
 	if err := next.Validate(); err != nil {

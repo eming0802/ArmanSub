@@ -1146,7 +1146,6 @@ function renderStatus() {
       s.exit ? ipChip(s.exit) : null,
     ].filter(Boolean));
   }
-  if (s.upstream_proxy) chips.append(el("span", { class: "chip ok", title: t("overview.upstream_title", { proxy: s.upstream_proxy }) }, icon("lan"), t("overview.upstream_on")));
   if (s.warp && s.warp.only) chips.append(el("span", { class: "chip warn", title: t("overview.warp_only_title") }, icon("cloud"), t("overview.warp_only")));
   else if (s.warp && s.warp.active) chips.append(el("span", { class: "chip ok", title: t("overview.through_warp_title") }, icon("cloud"), t("overview.through_warp")));
   $("#run-test").disabled = phase !== "running" || state.testing;
@@ -2245,7 +2244,6 @@ async function loadSettings() {
   hideSecrets(form);
   fillListen("proxy", settings.config.proxy.listen);
   fillListen("dash", settings.config.dashboard.listen);
-  fillUpstreamProxy(settings.config.network && settings.config.network.upstream_proxy);
   renderLocationSelect(settings.config.proxy);
   renderDNSFields(settings.config.dns && settings.config.dns.servers);
   // The folders, each with a copy button.
@@ -2275,40 +2273,6 @@ function fillListen(prefix, listen) {
   $(`#${prefix}-port`).value = port;
 }
 
-// The upstream proxy is edited as an address and a port.
-function fillUpstreamProxy(address) {
-  const [host, port] = address ? splitHostPort(address) : ["", ""];
-  $("#upstream-host").value = host;
-  $("#upstream-port").value = port;
-  requireUpstreamProxy();
-}
-
-// On needs an address; off keeps what is filled in.
-function requireUpstreamProxy() {
-  const on = $("#f-upstream-on").checked;
-  $("#upstream-host").required = on;
-  $("#upstream-port").required = on;
-}
-
-// What a paste may bring goes by itself: spaces, a scheme, the port with the
-// address. The core refuses a missing half.
-function upstreamProxyFromForm() {
-  const typed = $("#upstream-host").value.replace(/\s/g, "");
-  // A pasted socks5:// or http:// says the proxy's kind: kept for the core,
-  // which reads it and drops it.
-  const scheme = (typed.match(/^([a-z0-9]+):\/\//i) || [])[1] || "";
-  const host = typed.replace(/^.*:\/\//, "").replace(/\/$/, "");
-  const port = $("#upstream-port").value.replace(/\s/g, "");
-  let address;
-  // With its port already: one colon, or one after IPv6's brackets.
-  if (/^[^:]+:[^:]*$/.test(host) || /^\[.*\]:/.test(host)) address = host;
-  else {
-    const bare = host.replace(/^\[|\]$/g, "");
-    address = bare || port ? hostPort(bare, port) : "";
-  }
-  return address && scheme ? `${scheme}://${address}` : address;
-}
-
 function listenFromForm(prefix) {
   return hostPort($(`#${prefix}-host`).value, $(`#${prefix}-port`).value.trim());
 }
@@ -2328,10 +2292,6 @@ function collectSettings() {
   config.proxy.listen = listenFromForm("proxy");
   config.dashboard.listen = listenFromForm("dash");
   config.network = config.network || {};
-  const upstream = upstreamProxyFromForm();
-  // Another proxy: its kind is found out again, unless its address says it.
-  if (upstream !== (config.network.upstream_proxy || "")) config.network.upstream_proxy_type = "";
-  config.network.upstream_proxy = upstream;
   config.dns = config.dns || {};
   config.dns.servers = dnsServersFromForm();
   const locationChoice = form.location.value;
@@ -2349,7 +2309,6 @@ function updateDirty() {
   $("#settings-form").classList.toggle("dirty", dirty);
 }
 
-$("#f-upstream-on").addEventListener("change", requireUpstreamProxy);
 
 $("#settings-form").addEventListener("input", updateDirty);
 $("#settings-form").addEventListener("change", updateDirty);

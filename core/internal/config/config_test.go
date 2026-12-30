@@ -446,8 +446,9 @@ func TestUpstreamProxyInUse(t *testing.T) {
 		t.Errorf("off: %q", got)
 	}
 	n.UpstreamProxyEnabled = true
-	if got := n.UpstreamProxyInUse(); got != "127.0.0.1:1080" {
-		t.Errorf("on: %q", got)
+	// Removed (custom): fields stay for compatibility, never in use.
+	if got := n.UpstreamProxyInUse(); got != "" {
+		t.Errorf("removed feature must stay unused: %q", got)
 	}
 }
 
