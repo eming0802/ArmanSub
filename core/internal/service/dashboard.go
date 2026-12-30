@@ -339,7 +339,7 @@ func (s *dashboardServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
 		return
 	}
-	userOK := subtle.ConstantTimeCompare([]byte(in.Username), []byte(cfg.Dashboard.Username)) == 1
+	userOK := subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Username)), []byte(cfg.Dashboard.Username)) == 1
 	passOK := bcrypt.CompareHashAndPassword([]byte(cfg.Dashboard.PasswordHash), []byte(in.Password)) == nil
 	if !userOK || !passOK {
 		time.Sleep(failedLoginDelay)
