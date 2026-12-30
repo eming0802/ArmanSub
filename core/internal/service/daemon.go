@@ -265,6 +265,7 @@ func NewDaemon(paths DataPaths, forceVerbose bool) (*Daemon, error) {
 		cfg:          cfg,
 		state:        engineState{Phase: PhaseStarting, Message: "Starting", Since: time.Now()},
 	}
+	d.settingsRev.Store(cfg.SettingsRevision)
 	d.signins = newSignInRegistry(d)
 	d.loadSavedLocations()
 	loadEdges(paths.Edges)
@@ -1203,6 +1204,7 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 			return settingsChange{}, fmt.Errorf("invalid network.api_relay: %w", err)
 		}
 	}
+	next.SettingsRevision = d.settingsRev.Load() + 1
 	if err := config.Save(d.paths.Config, next); err != nil {
 		return settingsChange{}, err
 	}
@@ -1212,7 +1214,7 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 	d.mu.Lock()
 	d.cfg = next
 	d.mu.Unlock()
-	d.settingsRev.Add(1)
+	d.settingsRev.Store(next.SettingsRevision)
 	if next.Dashboard.Username != prev.Dashboard.Username {
 		logx.Info("dashboard username changed old=%s new=%s", prev.Dashboard.Username, next.Dashboard.Username)
 	}
