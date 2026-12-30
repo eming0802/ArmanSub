@@ -66,6 +66,9 @@ const (
 // Config is the complete daemon configuration.
 type Config struct {
 	Version   int       `json:"version"`
+	// SettingsRevision persists the settings optimistic-concurrency
+	// revision across restarts (custom).
+	SettingsRevision uint64 `json:"settings_revision,omitempty"`
 	Proxy     Proxy     `json:"proxy"`
 	Accounts  Accounts  `json:"accounts"`
 	Dashboard Dashboard `json:"dashboard"`
