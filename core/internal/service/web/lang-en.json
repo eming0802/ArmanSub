@@ -48,7 +48,7 @@
   "page.servers_sub": "Mozilla's exit locations",
   "page.accounts_sub": "Firefox Accounts used in rotation",
   "page.logs_sub": "Live service log",
-  "page.settings_sub": "Stored in config.json in the data folder",
+  "page.settings_sub": "",
   "page.help_sub": "What this proxy can and cannot do",
   "page.subscription_sub": "Manage subscription groups",
   "login.subtitle": "Sign in to the proxy console.",

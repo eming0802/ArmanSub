@@ -48,7 +48,7 @@
   "page.servers_sub": "Mozilla 的出口位置",
   "page.accounts_sub": "轮换使用的 Firefox 账户",
   "page.logs_sub": "实时服务日志",
-  "page.settings_sub": "保存在数据文件夹的 config.json 中",
+  "page.settings_sub": "",
   "page.help_sub": "这个代理能做什么、不能做什么",
   "page.subscription_sub": "管理订阅组",
   "login.subtitle": "登录代理控制台。",
