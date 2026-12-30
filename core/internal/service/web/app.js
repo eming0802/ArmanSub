@@ -2043,7 +2043,7 @@ function connDuration(ms) {
 function renderConnections() {
   const query = $("#conn-search").value.trim().toLowerCase();
   const listed = state.conns.filter((c) => c.id > state.connsClearedAfter);
-  const shown = listed.filter((c) => !query || c.target.toLowerCase().includes(query) || (c.client || "").toLowerCase().includes(query));
+  const shown = listed.filter((c) => !query || (c.target || "").toLowerCase().includes(query) || (c.client || "").toLowerCase().includes(query));
   const now = Date.now();
   $("#conn-open").textContent = t("logs.open_count", { count: listed.filter((c) => !c.end).length });
   $("#conn-empty").hidden = shown.length > 0;
@@ -2303,7 +2303,6 @@ function collectSettings() {
 // The save bar shows while the form differs from the saved settings.
 function updateDirty() {
   if (!state.settings || !state.settingsSnapshot) return;
-  const form = event.target;
   const { config, password } = collectSettings();
   const dirty = Boolean(password) || JSON.stringify(config) !== state.settingsSnapshot;
   $("#settings-form").classList.toggle("dirty", dirty);
