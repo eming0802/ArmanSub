@@ -431,9 +431,13 @@
                     <span class="set-text"><label for="proxy-port" data-i18n="settings.port">Port</label></span>
                     <span class="set-ctl"><input id="proxy-port" class="port" type="number" min="1" max="65535" required></span>
                   </div>
-                  <div class="set-row">
+                  <div class="set-row stack">
                     <span class="set-ic"><svg><use href="#i-key"/></svg></span>
-                    <span class="set-text"><span class="set-title" data-i18n="settings.proxy_login">Proxy login</span><small data-i18n="settings.proxy_login_hint">Uses the dashboard username and password</small></span>
+                    <span class="set-text"><span class="set-title" data-i18n="settings.proxy_login">Proxy login</span><small class="points"><span data-i18n="settings.local_login_hint1">Optional: set both, or neither</span><span data-i18n="settings.local_login_hint2">Open to the network without one, anyone who finds the port can use it</span><span data-i18n="settings.credential_linkage">Changing the dashboard username or password also syncs the proxy login to the same values, so subscription nodes keep working.</span></small></span>
+                    <span class="set-ctl pair">
+                      <input name="proxy.username" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-i18n-placeholder="settings.proxy_username" placeholder="Proxy username" aria-label="Proxy username" data-i18n-aria-label="settings.proxy_username">
+                      <input name="proxy.password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-placeholder="settings.proxy_password" placeholder="Proxy password" aria-label="Proxy password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore data-i18n-aria-label="settings.proxy_password">
+                    </span>
                   </div>
                 </div>
               </fieldset>
@@ -552,11 +556,7 @@
                   </div>
                   <div class="set-row">
                     <span class="set-ic"><svg><use href="#i-key"/></svg></span>
-                    <span class="set-text"><span class="set-title" data-i18n="settings.login">Login</span><small data-i18n="settings.upstream_login_hint">Optional: set both, or neither.</small></span>
-                    <span class="set-ctl pair">
-                      <input name="network.upstream_proxy_username" autocomplete="off" placeholder="Username" aria-label="Upstream proxy username" data-i18n-placeholder="common.username" data-i18n-aria-label="settings.upstream_username">
-                      <input name="network.upstream_proxy_password" class="secret" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Password" aria-label="Upstream proxy password" data-reveal data-1p-ignore data-lpignore="true" data-bwignore data-i18n-placeholder="common.password" data-i18n-aria-label="settings.upstream_password">
-                    </span>
+                    <span class="set-text"><span class="set-title" data-i18n="settings.login">Login</span><small data-i18n="settings.upstream_login_hint">Uses the dashboard username and password</small></span>
                   </div>
                 </div>
               </fieldset>

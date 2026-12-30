@@ -1128,6 +1128,12 @@ func (d *Daemon) updateSettings(next config.Config, newPassword *string) (settin
 	}
 	next.Tun.Programs = config.CleanTunPrograms(next.Tun.Programs)
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
+	// Upstream proxy login uses the dashboard credentials (custom):
+	// the settings row is a hint, not separate inputs.
+	if next.Dashboard.Username != "" {
+		next.Network.UpstreamProxyUsername = next.Dashboard.Username
+		next.Network.UpstreamProxyPassword = next.Proxy.Password
+	}
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
 	if err := next.Validate(); err != nil {
