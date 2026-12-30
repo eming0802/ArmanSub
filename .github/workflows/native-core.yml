@@ -19,7 +19,7 @@ jobs:
         working-directory: core
         run: |
           go vet ./internal/service/ ./internal/config/
-          go test ./internal/service/ ./internal/config/
+          go test -race ./internal/service/ ./internal/config/
       - name: Build
         working-directory: core
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o arman-sub-core ./cmd/arman-vpn-core
