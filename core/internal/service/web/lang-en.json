@@ -583,5 +583,10 @@
   "sub.fmt_surge": "Surge",
   "sub.fmt_loon": "Loon",
   "sub.fmt_v2ray": "V2Ray / Base64",
-  "sub.fmt_quantumultx": "Quantumult X"
+  "sub.fmt_quantumultx": "Quantumult X",
+  "login.wrong": "Wrong username or password.",
+  "settings.dashboard_login": "Dashboard login",
+  "settings.proxy_login": "Proxy login",
+  "settings.dashboard_new_password": "New dashboard password",
+  "settings.login_changed": "Dashboard login changed. Sign in again with the new username and password."
 }
