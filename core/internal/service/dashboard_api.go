@@ -505,7 +505,8 @@ func (s *dashboardServer) handleSettingsPut(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"saved": true, "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard})
+	saved := s.d.config()
+	writeJSON(w, http.StatusOK, map[string]any{"saved": true, "proxy_restarted": change.restartEngine, "dashboard_moved": change.restartDashboard, "dashboard_username": saved.Dashboard.Username, "proxy_username": saved.Proxy.Username})
 	if change.restartDashboard {
 		listen := in.Config.Dashboard.Listen
 		go func() {

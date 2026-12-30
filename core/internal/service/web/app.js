@@ -187,7 +187,7 @@ class ApiError extends Error {
 }
 
 async function api(method, path, body) {
-  const options = { method, headers: {}, credentials: "same-origin" };
+  const options = { method, headers: {}, credentials: "same-origin", cache: "no-store" };
   if (method !== "GET") {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body ?? {});
@@ -1025,7 +1025,7 @@ function renderWarnings(s) {
   }
   if (s.dashboard.socks_exposed_without_login) {
     warnings.push([t("overview.banner_proxy_open"),
-      t("overview.banner_set_login"), "set-local", 'input[name="proxy.username"]']);
+      t("overview.banner_set_login"), "set-local", 'input[name="dashboard.username"]']);
   }
   const banner = $("#banner");
   banner.hidden = warnings.length === 0;
@@ -2343,6 +2343,7 @@ function collectSettings() {
 // The save bar shows while the form differs from the saved settings.
 function updateDirty() {
   if (!state.settings || !state.settingsSnapshot) return;
+  const form = event.target;
   const { config, password } = collectSettings();
   const dirty = Boolean(password) || JSON.stringify(config) !== state.settingsSnapshot;
   $("#settings-form").classList.toggle("dirty", dirty);
@@ -2415,6 +2416,7 @@ $("#location-select").addEventListener("change", (event) => {
 $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!state.settings) return;
+  const form = event.target;
   const { config, password } = collectSettings();
   const loginChanged = Boolean(password) || config.dashboard.username !== state.settings.config.dashboard.username;
   $("#settings-error").textContent = "";
@@ -2424,6 +2426,11 @@ $("#settings-form").addEventListener("submit", async (event) => {
   }
   try {
     const result = await api("PUT", "/api/settings", { config, dashboard_password: password ? password : null });
+    if (result.dashboard_username != null) {
+      state.settings.config.dashboard.username = result.dashboard_username;
+      state.settings.config.proxy.username = result.proxy_username;
+      form.querySelector('input[name="dashboard.username"]').value = result.dashboard_username;
+    }
     if (loginChanged) { toast(t("settings.login_changed")); showLogin(); return; }
     toast(result.proxy_restarted ? t("settings.saved_restart") : t("settings.saved"));
     if (result.dashboard_moved) {
