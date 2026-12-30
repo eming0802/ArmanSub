@@ -46,8 +46,9 @@ func TestAPIRelayKeepsOtherTransports(t *testing.T) {
 	if err := configureAPIRelay(config.Network{APIRelay: "https://relay.example/?secret=k", APIRelayEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	if controlplane.Transport() == (http.RoundTripper)(fixture) || controlplane.Transport() != apiRelayTransport {
-		t.Fatal("the relay is installed")
+	// Relay removed (custom): even enabled, it is never installed.
+	if controlplane.Transport() != (http.RoundTripper)(fixture) || apiRelayTransport != nil {
+		t.Fatal("the relay must not be installed")
 	}
 	if err := configureAPIRelay(config.Network{}); err != nil {
 		t.Fatal(err)
@@ -58,8 +59,12 @@ func TestAPIRelayKeepsOtherTransports(t *testing.T) {
 	if apiRelayTransport != nil {
 		t.Fatal("no relay is recorded")
 	}
-	if err := configureAPIRelay(config.Network{APIRelay: "http://relay.example/", APIRelayEnabled: true}); err == nil {
-		t.Fatal("a plain-http relay must be refused")
+	// Relay removed (custom): any relay address is ignored, not installed.
+	if err := configureAPIRelay(config.Network{APIRelay: "http://relay.example/", APIRelayEnabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if apiRelayTransport != nil {
+		t.Fatal("no relay is recorded")
 	}
 }
 
