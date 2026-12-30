@@ -975,28 +975,37 @@ func (d *Daemon) removeAccount(id string) error {
 // setAccountOrder replaces the priority order; ids must name exactly the
 // stored accounts.
 func (d *Daemon) setAccountOrder(ids []string) error {
-	current := make(map[string]config.AccountRef)
-	for _, ref := range d.config().Accounts.Order {
-		current[ref.ID] = ref
-	}
-	if len(ids) != len(current) {
-		return errors.New("the order must list every account exactly once")
-	}
-	order := make([]config.AccountRef, 0, len(ids))
-	seen := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		ref, ok := current[id]
-		if !ok || seen[id] {
-			return errors.New("the order must list every account exactly once")
-		}
-		seen[id] = true
-		order = append(order, ref)
-	}
+	// Validate and assign inside the settings lock (custom): building the
+	// order from a snapshot taken outside it could overwrite a concurrent
+	// enable/disable with the snapshot's stale Enabled values.
+	var invalid bool
 	if err := d.mutateAccountSettings(func(cfg *config.Config) bool {
+		current := make(map[string]config.AccountRef, len(cfg.Accounts.Order))
+		for _, ref := range cfg.Accounts.Order {
+			current[ref.ID] = ref
+		}
+		if len(ids) != len(current) {
+			invalid = true
+			return false
+		}
+		order := make([]config.AccountRef, 0, len(ids))
+		seen := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			ref, ok := current[id]
+			if !ok || seen[id] {
+				invalid = true
+				return false
+			}
+			seen[id] = true
+			order = append(order, ref)
+		}
 		cfg.Accounts.Order = order
 		return true
 	}); err != nil {
 		return err
+	}
+	if invalid {
+		return errors.New("the order must list every account exactly once")
 	}
 	return d.accountsChanged()
 }
@@ -1178,15 +1187,22 @@ func (d *Daemon) updateSettingsLocked(next config.Config, newPassword *string, e
 	if err != nil {
 		return settingsChange{}, err
 	}
-	change, err := d.applySettingsLocked(next, newPassword, claimedRev, preserveOrder)
+	change, committed, err := d.applySettingsLocked(next, newPassword, claimedRev, preserveOrder)
 	if err != nil {
-		d.rollbackSettingsRevision(prevRev, claimedRev)
+		// Only a failure before the file write rolls the claim back;
+		// once committed, file and memory already carry claimedRev.
+		if !committed {
+			d.rollbackSettingsRevision(prevRev, claimedRev)
+		}
 		return settingsChange{}, err
 	}
 	return change, nil
 }
 
-func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, claimedRev uint64, preserveOrder bool) (settingsChange, error) {
+// applySettingsLocked reports committed=true once the config file has
+// been written with claimedRev; errors after that point must not roll
+// the revision claim back.
+func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, claimedRev uint64, preserveOrder bool) (settingsChange, bool, error) {
 	prev := d.config()
 
 	if preserveOrder {
@@ -1195,7 +1211,7 @@ func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, cl
 	next.Dashboard.Enabled = prev.Dashboard.Enabled
 	next.Dashboard.Username = strings.TrimSpace(next.Dashboard.Username)
 	if len(next.Dashboard.Username) > 64 || strings.ContainsAny(next.Dashboard.Username, ": \t") {
-		return settingsChange{}, errors.New("the dashboard username has at most 64 characters, without spaces or ':'")
+		return settingsChange{}, false, errors.New("the dashboard username has at most 64 characters, without spaces or ':'")
 	}
 	switch {
 	case next.Dashboard.Username == "":
@@ -1203,13 +1219,13 @@ func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, cl
 	case newPassword != nil && *newPassword != "":
 		hash, err := HashDashboardPassword(*newPassword)
 		if err != nil {
-			return settingsChange{}, err
+			return settingsChange{}, false, err
 		}
 		next.Dashboard.PasswordHash = hash
 	case prev.Dashboard.PasswordHash != "":
 		next.Dashboard.PasswordHash = prev.Dashboard.PasswordHash
 	default:
-		return settingsChange{}, errors.New("set a password for the dashboard username")
+		return settingsChange{}, false, errors.New("set a password for the dashboard username")
 	}
 	// Credential linkage (custom): changing the dashboard username or
 	// password syncs the proxy (SOCKS5) credentials to the same values,
@@ -1229,7 +1245,7 @@ func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, cl
 		}
 	}
 	if !d.privateDashboard && dashboardExposedWithoutLogin(next) {
-		return settingsChange{}, errors.New("set a dashboard username and password before opening the dashboard to other devices")
+		return settingsChange{}, false, errors.New("set a dashboard username and password before opening the dashboard to other devices")
 	}
 	next.Network = config.SettleUpstreamProxy(prev.Network, next.Network)
 	// One normalization for every write path (custom): removed
@@ -1238,23 +1254,23 @@ func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, cl
 	// Another region: its preset rules replace the old region's in the
 	// Direct list; the user's own rules stay.
 	if err := next.Validate(); err != nil {
-		return settingsChange{}, err
+		return settingsChange{}, false, err
 	}
 	dnsChanged := !slices.Equal(next.DNS.Servers, prev.DNS.Servers) || next.DNS.FallbackToSystem != prev.DNS.FallbackToSystem
 	networkChanged := next.Network != prev.Network
 	if dnsChanged {
 		if err := configureDNS(next.DNS); err != nil {
-			return settingsChange{}, fmt.Errorf("invalid dns.servers: %w", err)
+			return settingsChange{}, false, fmt.Errorf("invalid dns.servers: %w", err)
 		}
 	}
 	if networkChanged {
 		if err := configureAPIRelay(next.Network); err != nil {
-			return settingsChange{}, fmt.Errorf("invalid network.api_relay: %w", err)
+			return settingsChange{}, false, fmt.Errorf("invalid network.api_relay: %w", err)
 		}
 	}
 	next.SettingsRevision = claimedRev
 	if err := config.Save(d.paths.Config, next); err != nil {
-		return settingsChange{}, err
+		return settingsChange{}, false, err
 	}
 	if dnsChanged || networkChanged {
 		guardian.ClearTokenRouteCache()
@@ -1297,7 +1313,7 @@ func (d *Daemon) applySettingsLocked(next config.Config, newPassword *string, cl
 		}
 		d.RequestRestart()
 	}
-	return change, nil
+	return change, true, nil
 }
 
 // dashboardExposedWithoutLogin reports a dashboard reachable from other
