@@ -662,7 +662,22 @@ function rememberNodes() {
 }
 
 function groupRegions(group) {
+  if (Array.isArray(group.region_codes) && group.region_codes.length) return group.region_codes;
   return (group.nodes || []).map((node) => node.region.code);
+}
+
+// Selected regions that no longer exist upstream. They are excluded
+// from generated subscriptions; the panel marks them so the user can
+// clean the selection up on save.
+function groupInvalidRegions(group) {
+  if (group.auto_regions || !subState.regions.length) return [];
+  const live = new Set(subState.regions);
+  return groupRegions(group).filter((code) => !live.has(code));
+}
+
+function groupNodeCount(group) {
+  if (group.auto_regions) return subState.regions.length;
+  return groupRegions(group).length - groupInvalidRegions(group).length;
 }
 
 function renderSubscriptions() {
@@ -717,8 +732,12 @@ function subGroupCard(group) {
 
   return el("article", { class: "card sub-group-card" },
     el("span", { class: "chip", text: t("sub.group_tag") }),
+    group.auto_regions ? el("span", { class: "chip accent", text: t("sub.auto_regions") }) : null,
+    groupInvalidRegions(group).length
+      ? el("span", { class: "chip warn", text: t("sub.invalid_nodes", { count: groupInvalidRegions(group).length }) })
+      : null,
     el("h3", { class: "sub-group-name", text: group.name }),
-    el("p", { class: "muted", text: t("sub.region_nodes", { count: (group.nodes || []).length }) }),
+    el("p", { class: "muted", text: t("sub.region_nodes", { count: groupNodeCount(group) }) }),
     el("div", { class: "sub-group-actions" },
       iconButton("eye", t("sub.view_nodes"), () => openSubPreview(group)),
       iconButton("qr", t("sub.generate_qr"), () => openSubQr(group)),
@@ -819,16 +838,32 @@ function openSubEditor(group) {
       label.hidden = Boolean(keyword) && !label.dataset.search.includes(keyword);
     }
   });
+  const autoToggle = el("input", { type: "checkbox" });
+  autoToggle.checked = Boolean(editing && group.auto_regions);
+  const invalid = editing ? groupInvalidRegions(group) : [];
+  const applyAuto = () => {
+    const auto = autoToggle.checked;
+    for (const input of checks.values()) input.disabled = auto;
+    grid.classList.toggle("sub-region-grid-auto", auto);
+    regionSearch.disabled = auto;
+    for (const btn of selectButtons) btn.disabled = auto;
+  };
+  autoToggle.addEventListener("change", applyAuto);
   const setAll = (value) => {
     for (const code of subState.regions) {
       checks.get(code).checked = value;
       if (value) selected.add(code); else selected.delete(code);
     }
   };
-  const selectButton = (key, value) => el("button", {
-    class: "btn ghost sm sub-select-btn", type: "button", text: t(key),
-    onclick: () => setAll(value),
-  });
+  const selectButtons = [];
+  const selectButton = (key, value) => {
+    const btn = el("button", {
+      class: "btn ghost sm sub-select-btn", type: "button", text: t(key),
+      onclick: () => setAll(value),
+    });
+    selectButtons.push(btn);
+    return btn;
+  };
 
   const body = [
     el("label", { class: "field" }, el("span", { text: t("sub.name_label") }), nameInput),
@@ -838,11 +873,22 @@ function openSubEditor(group) {
     el("div", { class: "sub-divider tight" }),
     el("div", { class: "sub-tabs" }, el("span", { class: "sub-tab", text: t("sub.combined") })),
     el("div", { class: "sub-row" },
+      el("span", {},
+        el("strong", { text: t("sub.auto_regions") }),
+        el("span", { class: "muted small sub-field-hint", text: t("sub.auto_regions_hint") })),
+      el("label", { class: "switch" }, autoToggle, el("span"))),
+    invalid.length
+      ? el("p", { class: "muted small sub-invalid-note", text: t("sub.invalid_list", {
+          regions: invalid.map((code) => `${regionFlag(code)} ${regionName(code)} (${code})`).join(" · "),
+        }) })
+      : null,
+    el("div", { class: "sub-row" },
       el("strong", { text: t("sub.select_regions") }),
       el("span", {}, selectButton("sub.select_all", true), selectButton("sub.select_none", false))),
     el("div", { class: "sub-search flush" }, icon("search"), regionSearch),
     grid,
   ];
+  applyAuto();
 
   openSubDialog({
     title: t(editing ? "sub.editor_edit" : "sub.editor_new"),
@@ -857,8 +903,11 @@ function openSubEditor(group) {
       if (!editing && id && !/^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(id)) {
         toast(t("sub.err_id"), true); idInput.focus(); return;
       }
-      if (!regions.length) { toast(t("sub.err_regions"), true); return; }
-      saveSubGroup({ group, name, id, regions });
+      const autoRegions = autoToggle.checked;
+      if (!autoRegions && !regions.length) { toast(t("sub.err_regions"), true); return; }
+      if (!autoRegions && invalid.length
+        && !confirm(t("sub.invalid_cleanup_confirm", { count: invalid.length }))) return;
+      saveSubGroup({ group, name, id, regions, autoRegions });
       dlg.close();
     },
   });
@@ -866,14 +915,16 @@ function openSubEditor(group) {
 
 // Optimistic save: the list updates and the dialog closes at once; a
 // failed request rolls the list back and reports the error.
-async function saveSubGroup({ group, name, id, regions }) {
+async function saveSubGroup({ group, name, id, regions, autoRegions }) {
   const editing = Boolean(group);
   const before = subState.groups;
   const optimistic = {
     id: editing ? group.id : (id || `tmp-${Date.now().toString(36)}`),
     name,
     enabled: editing ? group.enabled : true,
-    nodes: regions.map((code) => subState.nodeByRegion.get(code)
+    auto_regions: Boolean(autoRegions),
+    region_codes: regions,
+    nodes: (autoRegions ? subState.regions : regions).map((code) => subState.nodeByRegion.get(code)
       || { region: { code, name_zh: regionName(code, "zh"), name_en: regionName(code, "en") } }),
     _pending: !editing && !id,
   };
@@ -884,9 +935,9 @@ async function saveSubGroup({ group, name, id, regions }) {
   try {
     const saved = editing
       ? await api("PUT", `/api/subscriptions/${encodeURIComponent(group.id)}`,
-        { name, enabled: group.enabled, regions })
+        { name, enabled: group.enabled, regions, auto_regions: Boolean(autoRegions) })
       : await api("POST", "/api/subscriptions",
-        { id: id || undefined, name, enabled: true, regions });
+        { id: id || undefined, name, enabled: true, regions, auto_regions: Boolean(autoRegions) });
     if (saved && saved.id) {
       subState.groups = subState.groups.map((g) => (g === optimistic ? saved : g));
       rememberNodes();
@@ -900,15 +951,21 @@ async function saveSubGroup({ group, name, id, regions }) {
 }
 
 function openSubPreview(group) {
-  const nodes = group.nodes || [];
+  const invalid = new Set(groupInvalidRegions(group));
+  const nodes = group.auto_regions
+    ? subState.regions.map((code) => subState.nodeByRegion.get(code)
+      || { region: { code, name_zh: regionName(code, "zh"), name_en: regionName(code, "en") } })
+    : (group.nodes || []);
   const rows = nodes.map((node) => {
-    const ready = Boolean(node.host && node.uuid);
+    const ready = Boolean(node.host && node.uuid) && !invalid.has(node.region.code);
     const btn = el("button", { class: "btn sm", type: "button", disabled: !ready });
     btn.append(el("span", { text: t("sub.copy_node_btn") }));
     btn.addEventListener("click", () => subCopy(nodeLink(node), btn));
     return el("div", { class: "sub-link-row" },
       el("span", { class: "sub-link-name", text: nodeDisplayName(node) }),
-      el("span", { class: "chip", text: node.region.code }),
+      invalid.has(node.region.code)
+        ? el("span", { class: "chip warn", text: t("sub.invalid_region") })
+        : el("span", { class: "chip", text: node.region.code }),
       btn);
   });
   openSubDialog({

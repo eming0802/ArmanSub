@@ -137,8 +137,16 @@ type Group struct {
 	Name string `json:"name"`
 	// Enabled gates generation: Generate refuses a disabled group. Use
 	// NewGroup to get an enabled group by default.
-	Enabled bool   `json:"enabled"`
-	Nodes   []Node `json:"nodes"`
+	Enabled bool `json:"enabled"`
+	// AutoRegions makes generation include every currently available
+	// region, reconciled at serve time; RegionCodes then only preserves
+	// the manual selection for when the switch is turned back off.
+	AutoRegions bool `json:"auto_regions,omitempty"`
+	// RegionCodes is the manual selection stored by reference. Nodes is
+	// the materialized cache of that selection (node links, fallback
+	// when the live region list or node env is unavailable).
+	RegionCodes []string `json:"region_codes,omitempty"`
+	Nodes       []Node   `json:"nodes"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -168,6 +176,18 @@ func (g Group) Normalize() (Group, error) {
 	if err := validateDisplayName(out.Name); err != nil {
 		return Group{}, fmt.Errorf("%w: name: %v", ErrInvalidGroup, err)
 	}
+	seen := map[string]bool{}
+	out.RegionCodes = nil
+	for _, code := range g.RegionCodes {
+		code = strings.ToUpper(strings.TrimSpace(code))
+		if len(code) != 2 || code[0] < 'A' || code[0] > 'Z' || code[1] < 'A' || code[1] > 'Z' {
+			return Group{}, fmt.Errorf("%w: region code %q is not two letters", ErrInvalidGroup, code)
+		}
+		if !seen[code] {
+			seen[code] = true
+			out.RegionCodes = append(out.RegionCodes, code)
+		}
+	}
 	out.Nodes = make([]Node, len(g.Nodes))
 	for i, node := range g.Nodes {
 		normalized, err := node.Normalize()
@@ -175,6 +195,16 @@ func (g Group) Normalize() (Group, error) {
 			return Group{}, fmt.Errorf("nodes[%d]: %w", i, err)
 		}
 		out.Nodes[i] = normalized
+	}
+	if len(out.RegionCodes) == 0 && !out.AutoRegions {
+		// Legacy groups stored only materialized nodes; backfill the
+		// region-code reference so both sides read one source.
+		for _, node := range out.Nodes {
+			if !seen[node.Region.Code] {
+				seen[node.Region.Code] = true
+				out.RegionCodes = append(out.RegionCodes, node.Region.Code)
+			}
+		}
 	}
 	return out, nil
 }
@@ -190,6 +220,10 @@ func (g Group) Validate() error {
 // Clone returns a deep copy; mutating it cannot affect the original.
 func (g Group) Clone() Group {
 	out := g
+	if g.RegionCodes != nil {
+		out.RegionCodes = make([]string, len(g.RegionCodes))
+		copy(out.RegionCodes, g.RegionCodes)
+	}
 	if g.Nodes != nil {
 		out.Nodes = make([]Node, len(g.Nodes))
 		copy(out.Nodes, g.Nodes)

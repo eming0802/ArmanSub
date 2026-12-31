@@ -198,7 +198,7 @@ sudo systemctl enable --now cloudflared
 | `ARMAN_SINGBOX_UNIT` | 否 | `sing-box-arman` | 联动后重启的 systemd unit 名 |
 | `NO_COLOR` | 否 | 无 | 设任意值关闭终端彩色输出（安装脚本与状态屏） |
 
-`ARMAN_SUB_HOST`/`ARMAN_SUB_UUID` 不设时，订阅组不能按地区自动生成节点，只能手工填节点；已建分组不受影响。改环境变量后需重启核心，且只影响之后新建/编辑时生成的节点，已存分组里的节点不回溯修改。
+`ARMAN_SUB_HOST`/`ARMAN_SUB_UUID` 不设时，订阅组不能按地区自动生成节点，只能手工填节点；已建分组不受影响。改环境变量后需重启核心；订阅生成时按地区码引用与当前地区清单对账并用当前环境变量生成节点，改动对已有分组即时生效（清单或环境变量不可用时回退已存节点）。
 
 安装脚本 `core/scripts/install-systemd.sh` 的环境变量：`BINARY`（现成二进制路径，不设则从源码构建）、`INSTALL_DIR`（默认 `/opt/arman-vpn`）、`SERVICE_NAME`（默认 `arman-vpn`）、`SERVICE_USER`（默认 `arman-vpn`）、`PURGE=1`（卸载时连数据一起删）。
 
@@ -208,7 +208,7 @@ sudo systemctl enable --now cloudflared
 
 ## 订阅使用
 
-面板「订阅」页管理分组：新建分组时勾选地区即按环境变量生成节点（域名/UUID/路径），也可手工填节点；分组可改名、增删节点、启停、删除。已有分组不会自动加入新出现的地区，要用新地区就编辑分组勾上。分组 ID 即订阅令牌，链接形如：
+面板「订阅」页管理分组：新建分组时勾选地区即按环境变量生成节点（域名/UUID/路径），也可手工填节点；分组可改名、增删节点、启停、删除。勾选以地区码引用存储，订阅生成时与当前地区清单对账：手动组不自动加入新地区，下线地区自动剔除、不输出死节点，面板会标记失效地区、保存时提示清理。编辑分组可打开「自动获取」开关：打开后地区勾选失效并灰显，订阅自动包含全部当前地区、随上游增减动态更新；关闭后恢复手动勾选（原勾选保留）。分组 ID 即订阅令牌，链接形如：
 
 ```text
 https://vpn.example.com/app/sub/<分组ID>
@@ -266,7 +266,7 @@ UA 探测细节：sing-box 客户端 UA 带版本号且低于 1.14 时自动给�
 
 冻结上游基线接受分叉。定期看上游 release，只挑安全修复、Mozilla 接口适配、新地区与协议改进合并，每批编译与相关测试验证；无用功能更新不跟。改动集中在新文件（`internal/subscription/`、`internal/service/regions.go`、`internal/service/subscription_api.go`、`internal/service/singbox_sync.go`、语言包），少改原文件，降低挑合并冲突。`main` 与 `native` 保持指向同一提交，改完一处同步另一处。
 
-更新部署：重新构建二进制 → 替换安装目录二进制（保留数据目录）→ 重启服务 → 按「验证清单」复测。地区清单变化时另外核对 sing-box/cloudflared 端口映射与订阅分组勾选。
+更新部署：重新构建二进制 → 替换安装目录二进制（保留数据目录）→ 重启服务 → 按「验证清单」复测。地区清单变化时另外核对 sing-box/cloudflared 端口映射；订阅分组生成时自动对账，自动获取组无需处理，手动组按需勾选新地区。
 
 ## 风险提示
 

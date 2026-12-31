@@ -179,3 +179,25 @@ func TestValidateID(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupRegionCodesNormalize(t *testing.T) {
+	g := testGroup()
+	g.AutoRegions = true
+	g.RegionCodes = []string{" jp ", "SG", "jp"}
+	normalized, err := g.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !normalized.AutoRegions || strings.Join(normalized.RegionCodes, ",") != "JP,SG" {
+		t.Errorf("normalized = %+v", normalized)
+	}
+	g.RegionCodes = []string{"JPN"}
+	if _, err := g.Normalize(); err == nil {
+		t.Error("three-letter region code accepted")
+	}
+	clone := normalized.Clone()
+	clone.RegionCodes[0] = "US"
+	if normalized.RegionCodes[0] != "JP" {
+		t.Error("Clone shares RegionCodes backing array")
+	}
+}

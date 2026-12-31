@@ -1149,3 +1149,9 @@ main { padding: .35rem 1.6rem 1.6rem; }
   .set-ctl { grid-column: 2 / -1; }
   .set-ctl select { width: 100%; }
 }
+
+/* Auto-regions on: manual picking is disabled and greyed out. */
+.sub-region-grid-auto { opacity: .45; }
+.sub-region-grid-auto label.check { cursor: not-allowed; pointer-events: none; }
+.sub-invalid-note { color: var(--warn); }
+.sub-search input:disabled { opacity: .45; }
