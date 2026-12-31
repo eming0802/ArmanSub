@@ -207,7 +207,7 @@ func (d *Daemon) resolveGroup(group subscription.Group) subscription.Group {
 	for _, code := range want {
 		keep[code] = true
 	}
-	var filtered []Node
+	var filtered []subscription.Node
 	for _, node := range group.Nodes {
 		if keep[node.Region.Code] {
 			filtered = append(filtered, node)
